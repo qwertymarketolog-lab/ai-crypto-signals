@@ -23,25 +23,33 @@ Evaluate CAPITULATION before directional regimes so panic-reversal conditions ar
 - CAPITULATION: drawdown from the highest high of the preceding 30 candles >= 25%, volume > 2.5 * VolMA10, and lower wick > 50% of candle range.
 - NEUTRAL: otherwise. No new entries.
 
-The precise MA28 slope horizon and wick denominator convention must be versioned in strategy config. A zero-range candle is invalid for wick-ratio calculations.
+### Deterministic regime definitions
+
+- MA28 slope over three completed bars:
+  `slope28_pct = ((MA28[t] - MA28[t-3]) / MA28[t-3]) * 100`.
+- `MA28_rising` iff slope28_pct > +0.15%; `MA28_falling` iff slope28_pct < -0.15%; otherwise MA28 is flat.
+- CAPITULATION drawdown uses the maximum high of the **preceding 30 completed candles**, excluding the current signal candle: `dd30_pct = (HH30_prev - low[t]) / HH30_prev * 100`. This corrects the earlier lookback mismatch.
+- Lower wick is `min(open, close) - low`; candle range is `high - low`. A zero/non-positive range is invalid and cannot trigger CAPITULATION.
+- CAPITULATION requires `dd30_pct >= 25`, `volume > 2.5 * VolMA10`, and lower-wick/range >= 0.50. Evaluate it before BULL/BEAR.
+- BULL requires close > MA28, MA7 > MA14, and MA28_rising. BEAR requires close < MA28, MA7 < MA14, and MA28_falling. All other cases are NEUTRAL.
 
 ## Long entries
 
 ### A — Breakout
-All conditions: BULL; close > preceding 10-candle high; volume > 1.8 * VolMA10; close > MA14; MA7 > MA14. Enter on close in simulation, or model a separately configured retest order. Initial stop is the tighter valid risk level selected by the strategy policy from entry - 1.5*ATR and signal-candle low; this selection must be explicit in implementation. Take 50% at +2R; trail remaining size on a closed 4h close below MA14.
+All conditions: BULL; close > preceding 10-candle high; volume > 1.8 * VolMA10; close > MA14; MA7 > MA14. Enter on close in simulation, or model a separately configured retest order. Initial stop is selected deterministically. Let `SL_struct = Low_signal - 0.25*ATR` and `dist_struct = Entry - SL_struct`. If `dist_struct <= 2.0*ATR`, use `SL_struct`; otherwise use `Entry - 1.5*ATR`. Reject the entry if the selected stop distance exceeds 3.0% of entry or is non-positive. Take 50% at +2R; trail remaining size on a closed 4h close below MA14.
 
 ### B — Trend pullback
 All conditions: BULL; low <= MA28*1.01 and close > MA28; volume < VolMA10; close > MA7 OR a confirmed bullish candle pattern. Entry on confirmation close. Stop: signal low - 0.5*ATR. Primary objective: prior swing high; thereafter trail by MA14.
 
 ### C — Capitulation accumulation
-Requires CAPITULATION plus a reversal confirmation: lower wick >= 2*body OR a bullish reversal after a configured consecutive-red-candle count. Planned tranches are 30% / 30% / 40%: first near low + 0.5*ATR; second after close above MA7; final after close above MA28. Hard invalidation: capitulation low - 1.5*ATR. No averaging below the hard invalidation. The tranche percentages refer to the strategy's precomputed maximum position allocation, not independent 1%-risk trades.
+Requires CAPITULATION plus a reversal confirmation: lower wick >= 2*body OR a bullish reversal after a configured consecutive-red-candle count. Planned tranches are 30% / 30% / 40%: first near low + 0.5*ATR; second after close above MA7; final after close above MA28. Hard invalidation: `SL_final = Low_capitulation - 1.5*ATR`. The total risk budget is `Risk_USD = 0.01*Equity`. For tranche weights (0.30, 0.30, 0.40) and entry prices P_i, allocate `R_i = weight_i*Risk_USD` and `q_i = R_i / max(P_i-SL_final, 0.25*ATR)`. If `P_i <= SL_final`, tranche quantity is zero. Enforce total notional <= configured max_position_notional. The resulting aggregate stop loss must not exceed Risk_USD.
 
 ## Long exits
 
 - Momentum exhaustion: after gain >= 25%, a new high with volume below VolMA5; reduce 50–70% (configured fraction).
 - Trailing: close below MA14 (aggressive) or MA28 (volatility mode).
 - Structural break: close below MA28 and a confirmed lower high; close remaining position.
-- Hard stop: trigger from executable price/stop monitoring, not only candle close. Backtest fill convention and gap-through behavior must be specified.
+- Hard stop: trigger from executable price/stop monitoring, not only candle close. Backtest fill convention: intrabar stop/target collisions use SL_FIRST. If a candle touches both SL and TP, record the stop fill plus adverse slippage. Trailing and moving-average exits are evaluated only at candle close. Gap-through stop behavior must fill at the worse of the stop price or candle open, with adverse slippage, in the candle simulator.
 
 ## Optional Futures shorts
 
@@ -65,17 +73,26 @@ Disabled by default. Enable only in a separate futures configuration after fundi
 
 See `config/strategies/btcusdt_4h.json`. All thresholds must be persisted with each backtest and signal for reproducibility.
 
-## Open specification decisions before production backtesting
+## Confirmed pivot and structural-break rules
 
-1. Define MA28 slope lookback and whether rising/falling means strict comparison or regression slope.
-2. Define exact lower-wick ratio denominator (full candle range) and bullish/bearish candle pattern definitions.
-3. Define consecutive-red count for capitulation reversal.
-4. Resolve the conflict between stop alternatives (entry - 1.5 ATR vs signal low; choose a deterministic policy).
-5. Define volatility mode selection for MA14 vs MA28 trailing.
-6. Define lower-high confirmation window and whether structural break uses confirmed swing pivots.
-7. Define partial-exit behavior when multiple exit conditions occur on one candle; apply deterministic precedence.
-8. Specify stop fill model for gaps, intrabar ordering, and simultaneous stop/target touches.
-9. Clarify whether +15% / +20% pseudocode thresholds remain or are superseded by the prose thresholds +25%.
-10. Define DCA tranche prices and sizing as fractions of max risk-bounded position, never as fixed capital percentages without stop-distance recalculation.
+- Pivot High at candle i is confirmed only when its high is strictly greater than the highs of the two candles before and two candles after it. Pivot Low is the symmetric strict minimum.
+- A pivot becomes available to the strategy only at the close of candle i+2. It must never be backdated into a signal decision before confirmation.
+- `is_lower_high` is true only when the two most recent confirmed Pivot Highs within the preceding 30 completed candles satisfy `PH_curr < PH_prev`, and at least one confirmed Pivot Low occurred between PH_prev and PH_curr.
+- Structural BOS requires all of: close < MA28, a confirmed lower high, and current low < the lowest low of the preceding 10 completed candles (excluding current candle).
 
-These are not cosmetic details: different choices can materially change trade count, drawdown, and backtest results. Until resolved, results must be labeled exploratory and must not be used to claim strategy performance.
+## Deterministic DCA tranche execution
+
+The 30/30/40 weights apply to one shared risk budget, not to three independent risk allocations. Tranches execute only at their specified confirmation events. Each tranche uses its actual modeled fill price P_i. A tranche with P_i <= SL_final is skipped. The maximum position notional is enforced after quantity calculation by scaling all tranche quantities proportionally; this can only reduce risk.
+
+## Intrabar and exit precedence
+
+For each candle, evaluate hard stop before take-profit. If both are touched, SL wins. Moving-average/trailing exits use the completed close and are processed only after intrabar protective stop/target checks. The simulator must document gap-through fills and charge fees/slippage on both entry and exit. This priority is part of the strategy version and may not vary silently.
+
+## Remaining research choices (must be configured before claiming validated performance)
+
+- Exact bullish/bearish candle-pattern definitions and consecutive-red count for capitulation confirmation.
+- Whether MA14 or MA28 trailing is selected by a fixed strategy mode or an explicitly defined volatility threshold.
+- Exact ordering when multiple close-based partial-exit conditions occur on the same candle.
+- Venue-specific fee schedules and realistic slippage calibration.
+
+Until those choices are configured, backtest results are exploratory and must not be used to claim strategy performance.
