@@ -96,3 +96,8 @@ For each candle, evaluate hard stop before take-profit. If both are touched, SL 
 - Venue-specific fee schedules and realistic slippage calibration.
 
 Until those choices are configured, backtest results are exploratory and must not be used to claim strategy performance.
+
+
+## Related architecture decision
+
+The deterministic semantics in this document are recorded in [ADR 0003: Deterministic BTCUSDT 4H strategy semantics](../adr/0003-strategy-ambiguities.md). That ADR is a research specification and does not authorize live execution.
