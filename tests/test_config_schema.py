@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from crypto_signals.config.loader import (
     SUPPORTED_SCHEMA_VERSION,
@@ -89,12 +90,13 @@ def test_stop_distance_and_minimum_atr_constraints() -> None:
         validate_strategy_config(data)
 
 
-def test_schema_file_is_parseable_and_strict() -> None:
+def test_schema_is_valid_and_config_conforms() -> None:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-    assert schema["$schema"].endswith("/2020-12/schema")
+    Draft202012Validator.check_schema(schema)
     assert schema["additionalProperties"] is False
     assert "schema_version" in schema["required"]
     assert schema["properties"]["risk"]["additionalProperties"] is False
+    Draft202012Validator(schema).validate(config_data())
 
 
 def test_unsupported_schema_version_is_rejected() -> None:
