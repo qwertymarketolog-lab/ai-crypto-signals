@@ -1,8 +1,8 @@
 """Fail-closed safety check for current and legacy strategy config shapes."""
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Any
 
 
