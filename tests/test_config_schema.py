@@ -11,7 +11,6 @@ from crypto_signals.config.loader import (
     validate_strategy_config,
 )
 
-
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "strategies" / "btcusdt_4h.json"
 SCHEMA_PATH = ROOT / "config" / "schemas" / "strategy_config.schema.json"
