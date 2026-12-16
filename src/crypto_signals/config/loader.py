@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 
 SUPPORTED_SCHEMA_VERSION = "1.0"
@@ -146,6 +147,7 @@ def validate_strategy_config(data: Any) -> StrategyConfig:
         _require(execution[key] is False, f"execution.{key} must remain false")
     _require(data["enabled"] is False, "enabled must remain false in this milestone")
     _require(data["allow_short"] is False, "allow_short must remain false in this milestone")
+    _require(data["use_only_closed_candles"] is True, "use_only_closed_candles must remain true")
     _require(backtest["intrabar_priority"] == "SL_FIRST", "backtest.intrabar_priority must be SL_FIRST")
 
     for key in ("capitulation_drawdown_pct", "capitulation_volume_multiple", "ma28_slope_thresh_pct"):
