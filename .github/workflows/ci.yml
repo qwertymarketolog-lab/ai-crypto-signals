@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop, "feature/**"]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, "feature/**", "feat/**"]
 
 permissions:
   contents: read
@@ -26,3 +26,7 @@ jobs:
         run: ruff check .
       - name: Tests
         run: pytest --cov=crypto_signals --cov-report=term-missing
+      - name: Strategy configuration safety
+        run: python scripts/check_safety_flags.py
+      - name: Strategy configuration schema syntax
+        run: python -m json.tool config/schemas/strategy_config.schema.json > /dev/null
