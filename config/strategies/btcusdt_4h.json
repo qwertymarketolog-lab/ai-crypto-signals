@@ -5,7 +5,6 @@
   "market_type": "spot",
   "timeframe": "4h",
   "enabled": false,
-  "allow_shorts": false,
   "use_only_closed_candles": true,
   "indicators": {
     "ma_fast": 7,
@@ -20,28 +19,38 @@
     "capitulation_lookback": 30
   },
   "regime": {
-    "capitulation_drawdown_pct": 25.0,
+    "capitulation_drawdown_pct": 25,
     "capitulation_volume_multiple": 2.5,
-    "capitulation_lower_wick_range_pct": 50.0,
-    "ma28_slope_lookback": 3
+    "capitulation_lower_wick_range_pct": 50,
+    "ma28_slope_lookback": 3,
+    "ma28_slope_thresh_pct": 0.15,
+    "capitulation_drawdown_lookback": 30
   },
   "signals": {
     "breakout_volume_multiple": 1.8,
     "short_breakdown_volume_multiple": 1.5,
     "panic_volume_multiple": 2.5,
-    "pullback_tolerance_pct": 1.0,
-    "long_partial_take_profit_r": 2.0,
-    "momentum_exhaustion_gain_pct": 25.0,
+    "pullback_tolerance_pct": 1,
+    "long_partial_take_profit_r": 2,
+    "momentum_exhaustion_gain_pct": 25,
     "momentum_exhaustion_volume_ma": 5,
     "momentum_exhaustion_reduce_fraction": 0.6
   },
   "risk": {
-    "risk_per_trade_pct": 1.0,
-    "spot_max_exposure_pct": 100.0,
-    "futures_max_leverage": 2.0,
-    "max_drawdown_stop_pct": 10.0,
+    "risk_per_trade_pct": 1,
+    "spot_max_exposure_pct": 100,
+    "futures_max_leverage": 2,
+    "max_drawdown_stop_pct": 10,
     "stop_cooldown_candles": 2,
-    "round_trip_cost_assumption_pct": 0.1
+    "round_trip_cost_assumption_pct": 0.1,
+    "structural_stop_atr_cap": 2,
+    "max_stop_dist_pct": 3,
+    "max_position_notional": null,
+    "dca_weights": [
+      0.3,
+      0.3,
+      0.4
+    ]
   },
   "filters": {
     "min_atr_close_pct_for_breakout": 0.8,
@@ -51,5 +60,16 @@
     "paper_trading_only": true,
     "live_trading_enabled": false,
     "exchange_order_placement_enabled": false
+  },
+  "allow_short": false,
+  "structure": {
+    "pivot_left": 2,
+    "pivot_right": 2,
+    "lower_high_lookback": 30,
+    "bos_lookback": 10
+  },
+  "backtest": {
+    "intrabar_priority": "SL_FIRST",
+    "slippage_bps": 5
   }
 }
