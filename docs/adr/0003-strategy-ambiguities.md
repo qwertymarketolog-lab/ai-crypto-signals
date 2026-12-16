@@ -1,4 +1,4 @@
-# ADR 0001: Deterministic BTCUSDT 4H strategy semantics
+# ADR 0003: Deterministic BTCUSDT 4H strategy semantics
 
 - Status: Accepted for research/backtest implementation
 - Date: 2026-12-17
