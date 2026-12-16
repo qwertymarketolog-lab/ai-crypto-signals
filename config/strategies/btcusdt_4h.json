@@ -1,0 +1,55 @@
+{
+  "strategy_id": "btcusdt_sma_volume_atr_4h",
+  "version": "0.1.0",
+  "symbol": "BTC/USDT",
+  "market_type": "spot",
+  "timeframe": "4h",
+  "enabled": false,
+  "allow_shorts": false,
+  "use_only_closed_candles": true,
+  "indicators": {
+    "ma_fast": 7,
+    "ma_slow": 14,
+    "ma_trend": 28,
+    "volume_ma_fast": 5,
+    "volume_ma": 10,
+    "atr_period": 14,
+    "atr_method": "wilder",
+    "breakout_lookback": 10,
+    "structure_lookback": 20,
+    "capitulation_lookback": 30
+  },
+  "regime": {
+    "capitulation_drawdown_pct": 25.0,
+    "capitulation_volume_multiple": 2.5,
+    "capitulation_lower_wick_range_pct": 50.0,
+    "ma28_slope_lookback": 3
+  },
+  "signals": {
+    "breakout_volume_multiple": 1.8,
+    "short_breakdown_volume_multiple": 1.5,
+    "panic_volume_multiple": 2.5,
+    "pullback_tolerance_pct": 1.0,
+    "long_partial_take_profit_r": 2.0,
+    "momentum_exhaustion_gain_pct": 25.0,
+    "momentum_exhaustion_volume_ma": 5,
+    "momentum_exhaustion_reduce_fraction": 0.6
+  },
+  "risk": {
+    "risk_per_trade_pct": 1.0,
+    "spot_max_exposure_pct": 100.0,
+    "futures_max_leverage": 2.0,
+    "max_drawdown_stop_pct": 10.0,
+    "stop_cooldown_candles": 2,
+    "round_trip_cost_assumption_pct": 0.1
+  },
+  "filters": {
+    "min_atr_close_pct_for_breakout": 0.8,
+    "min_candles_between_trades": 2
+  },
+  "execution": {
+    "paper_trading_only": true,
+    "live_trading_enabled": false,
+    "exchange_order_placement_enabled": false
+  }
+}
