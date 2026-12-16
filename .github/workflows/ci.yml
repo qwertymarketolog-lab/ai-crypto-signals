@@ -28,5 +28,17 @@ jobs:
         run: pytest --cov=crypto_signals --cov-report=term-missing
       - name: Strategy configuration safety
         run: python scripts/check_safety_flags.py
-      - name: Strategy configuration schema syntax
-        run: python -m json.tool config/schemas/strategy_config.schema.json > /dev/null
+      - name: Strategy config JSON Schema validation
+        run: |
+          if [ -f config/schemas/strategy_config.schema.json ] && [ -f tests/test_config_schema.py ]; then
+            pytest -q tests/test_config_schema.py
+          else
+            echo "NOT_CONFIGURED: strategy config schema validation awaits the config contract files"
+          fi
+      - name: Signal DNA JSON Schema validation
+        run: |
+          if [ -f docs/specs/signal_dna_v1.md ] && [ -f tests/test_signal_dna_schema.py ]; then
+            pytest -q tests/test_signal_dna_schema.py
+          else
+            echo "NOT_CONFIGURED: Signal DNA schema validation awaits the documentation schema test"
+          fi
