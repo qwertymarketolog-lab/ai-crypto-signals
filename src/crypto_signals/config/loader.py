@@ -113,19 +113,31 @@ def validate_strategy_config(data: Any) -> StrategyConfig:
 
     for section_name in ("indicators", "regime", "signals", "risk", "filters", "structure", "backtest"):
         for key, value in sections[section_name].items():
-            if key in {"atr_method", "intrabar_priority"}:
+            if key in {"atr_method", "intrabar_priority", "dca_weights"}:
+                continue
+            if key == "max_position_notional" and value is None:
                 continue
             _require(_is_number(value), f"{section_name}.{key} must be a finite number")
-    for section_name in ("indicators", "regime", "filters", "structure"):
-        for key, value in sections[section_name].items():
-            if key.endswith(("lookback",)) or key in {
-                "ma_fast", "ma_slow", "ma_trend", "volume_ma_fast", "volume_ma",
-                "atr_period", "breakout_lookback", "structure_lookback",
-                "ma28_slope_lookback", "momentum_exhaustion_volume_ma",
-                "min_candles_between_trades", "pivot_left", "pivot_right",
-                "bos_lookback",
-            }:
-                _require(type(value) is int and value >= 1, f"{section_name}.{key} must be a positive integer")
+    integer_fields = {
+        "indicators": {
+            "ma_fast", "ma_slow", "ma_trend", "volume_ma_fast", "volume_ma",
+            "atr_period", "breakout_lookback", "structure_lookback", "capitulation_lookback",
+        },
+        "regime": {"ma28_slope_lookback", "capitulation_drawdown_lookback"},
+        "signals": {"momentum_exhaustion_volume_ma"},
+        "risk": {"stop_cooldown_candles"},
+        "filters": {"min_candles_between_trades"},
+        "structure": {"pivot_left", "pivot_right", "lower_high_lookback", "bos_lookback"},
+    }
+    for section_name, keys in integer_fields.items():
+        for key in keys:
+            value = sections[section_name][key]
+            minimum = 0 if key in {"stop_cooldown_candles", "min_candles_between_trades"} else 1
+            _require(type(value) is int and value >= minimum,
+                     f"{section_name}.{key} must be an integer >= {minimum}")
+
+    for key in ("paper_trading_only", "live_trading_enabled", "exchange_order_placement_enabled"):
+        _require(type(execution[key]) is bool, f"execution.{key} must be a boolean")
 
     _require(indicators["atr_method"] == "wilder", "indicators.atr_method must be wilder")
     _require(execution["paper_trading_only"] is True, "paper_trading_only must remain true")
