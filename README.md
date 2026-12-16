@@ -19,12 +19,19 @@ A research-first platform for cryptocurrency market data, quantitative analysis,
 - Initial exchange adapters: Binance, Bybit, OKX.
 - Initial research universe: BTC/USDT, ETH/USDT, SOL/USDT.
 - Initial timeframes: 5m, 15m, 1h, 4h, 1d.
-- Interfaces planned: Web dashboard and Telegram.
+- Interfaces planned: Web Dashboard and Telegram.
 - Modes: analytics, historical backtesting, paper trading. Live trading remains disabled.
+
+## Strategy research
+
+- [BTCUSDT 4H SMA/Volume/ATR strategy specification](docs/strategies/BTCUSDT_4H_SMA_VOLUME_ATR.md)
+- [BTCUSDT 4H strategy configuration](config/strategies/btcusdt_4h.json)
+
+The strategy is disabled by default. The document records unresolved interpretation choices that must be fixed before performance claims or production use.
 
 ## Repository status
 
-The project is being established incrementally. This foundation defines architecture, safety boundaries, a small domain core, and automated checks. It is not a profitable strategy, investment recommendation, or production trading system.
+The project is being established incrementally. The foundation defines architecture, safety boundaries, a small domain core, and automated checks. It is not a profitable strategy, investment recommendation, or production trading system.
 
 ## Quick start
 
