@@ -101,7 +101,8 @@ def validate_strategy_config(data: Any) -> StrategyConfig:
              f"unsupported schema_version: {data['schema_version']!r}")
     for key in ("strategy_id", "strategy_version", "symbol", "timeframe"):
         _require(isinstance(data[key], str) and bool(data[key].strip()), f"{key} must be non-empty")
-    _require(data["market_type"] in {"spot", "futures"}, "market_type must be spot or futures")
+    _require(isinstance(data["market_type"], str) and data["market_type"] in {"spot", "futures"},
+             "market_type must be spot or futures")
     for key in ("enabled", "allow_short", "use_only_closed_candles"):
         _require(type(data[key]) is bool, f"{key} must be a boolean")
 
@@ -151,9 +152,18 @@ def validate_strategy_config(data: Any) -> StrategyConfig:
         _require(regime[key] > 0, f"regime.{key} must be positive")
     _require(0 <= regime["capitulation_lower_wick_range_pct"] <= 100,
              "regime.capitulation_lower_wick_range_pct must be between 0 and 100")
+    for key in (
+        "breakout_volume_multiple", "short_breakdown_volume_multiple", "panic_volume_multiple",
+        "long_partial_take_profit_r", "momentum_exhaustion_gain_pct",
+    ):
+        _require(signals[key] > 0, f"signals.{key} must be positive")
+    _require(signals["pullback_tolerance_pct"] >= 0,
+             "signals.pullback_tolerance_pct must be non-negative")
     _require(0 < signals["momentum_exhaustion_reduce_fraction"] <= 1,
              "signals.momentum_exhaustion_reduce_fraction must be in (0, 1]")
     _require(risk["risk_per_trade_pct"] > 0, "risk.risk_per_trade_pct must be positive")
+    _require(risk["spot_max_exposure_pct"] > 0, "risk.spot_max_exposure_pct must be positive")
+    _require(risk["futures_max_leverage"] >= 1, "risk.futures_max_leverage must be at least 1")
     _require(0 < risk["max_stop_pct"], "risk.max_stop_pct must be positive")
     _require(risk["min_stop_atr"] >= 0, "risk.min_stop_atr must be non-negative")
     _require(risk["structural_stop_atr_cap"] > 0, "risk.structural_stop_atr_cap must be positive")
@@ -162,7 +172,6 @@ def validate_strategy_config(data: Any) -> StrategyConfig:
     _require(risk["stop_cooldown_candles"] >= 0, "risk.stop_cooldown_candles must be non-negative")
     _require(risk["round_trip_cost_assumption_pct"] >= 0,
              "risk.round_trip_cost_assumption_pct must be non-negative")
-    _require(risk["futures_max_leverage"] >= 1, "risk.futures_max_leverage must be at least 1")
     if risk["max_position_notional"] is not None:
         _require(_is_number(risk["max_position_notional"]) and risk["max_position_notional"] > 0,
                  "risk.max_position_notional must be null or positive")
