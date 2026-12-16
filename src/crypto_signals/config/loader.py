@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -110,9 +110,11 @@ def validate_strategy_config(data: Any) -> StrategyConfig:
     indicators, regime = sections["indicators"], sections["regime"]
     signals, risk = sections["signals"], sections["risk"]
     filters, execution = sections["filters"], sections["execution"]
-    structure, backtest = sections["structure"], sections["backtest"]
+    backtest = sections["backtest"]
 
-    for section_name in ("indicators", "regime", "signals", "risk", "filters", "structure", "backtest"):
+    for section_name in (
+        "indicators", "regime", "signals", "risk", "filters", "structure", "backtest"
+    ):
         for key, value in sections[section_name].items():
             if key in {"atr_method", "intrabar_priority", "dca_weights"}:
                 continue
@@ -147,9 +149,14 @@ def validate_strategy_config(data: Any) -> StrategyConfig:
     _require(data["enabled"] is False, "enabled must remain false in this milestone")
     _require(data["allow_short"] is False, "allow_short must remain false in this milestone")
     _require(data["use_only_closed_candles"] is True, "use_only_closed_candles must remain true")
-    _require(backtest["intrabar_priority"] == "SL_FIRST", "backtest.intrabar_priority must be SL_FIRST")
+    _require(
+        backtest["intrabar_priority"] == "SL_FIRST",
+        "backtest.intrabar_priority must be SL_FIRST",
+    )
 
-    for key in ("capitulation_drawdown_pct", "capitulation_volume_multiple", "ma28_slope_thresh_pct"):
+    for key in (
+        "capitulation_drawdown_pct", "capitulation_volume_multiple", "ma28_slope_thresh_pct"
+    ):
         _require(regime[key] > 0, f"regime.{key} must be positive")
     _require(0 <= regime["capitulation_lower_wick_range_pct"] <= 100,
              "regime.capitulation_lower_wick_range_pct must be between 0 and 100")
