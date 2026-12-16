@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/strategy_config.schema.json",
+  "title": "BTCUSDT 4H strategy configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "strategy_id", "strategy_version", "symbol", "market_type",
+    "timeframe", "enabled", "allow_short", "use_only_closed_candles", "indicators",
+    "regime", "signals", "risk", "filters", "execution", "structure", "backtest"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "strategy_id": {"type": "string", "minLength": 1},
+    "strategy_version": {"type": "string", "minLength": 1},
+    "symbol": {"type": "string", "minLength": 1},
+    "market_type": {"enum": ["spot", "futures"]},
+    "timeframe": {"type": "string", "minLength": 1},
+    "enabled": {"type": "boolean"},
+    "allow_short": {"type": "boolean"},
+    "use_only_closed_candles": {"type": "boolean"},
+    "indicators": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ma_fast", "ma_slow", "ma_trend", "volume_ma_fast", "volume_ma", "atr_period", "atr_method", "breakout_lookback", "structure_lookback", "capitulation_lookback"],
+      "properties": {
+        "ma_fast": {"type": "integer", "minimum": 1},
+        "ma_slow": {"type": "integer", "minimum": 1},
+        "ma_trend": {"type": "integer", "minimum": 1},
+        "volume_ma_fast": {"type": "integer", "minimum": 1},
+        "volume_ma": {"type": "integer", "minimum": 1},
+        "atr_period": {"type": "integer", "minimum": 1},
+        "atr_method": {"const": "wilder"},
+        "breakout_lookback": {"type": "integer", "minimum": 1},
+        "structure_lookback": {"type": "integer", "minimum": 1},
+        "capitulation_lookback": {"type": "integer", "minimum": 1}
+      }
+    },
+    "regime": {
+      "type": "object", "additionalProperties": false,
+      "required": ["capitulation_drawdown_pct", "capitulation_volume_multiple", "capitulation_lower_wick_range_pct", "ma28_slope_lookback", "ma28_slope_thresh_pct", "capitulation_drawdown_lookback"],
+      "properties": {
+        "capitulation_drawdown_pct": {"type": "number", "exclusiveMinimum": 0},
+        "capitulation_volume_multiple": {"type": "number", "exclusiveMinimum": 0},
+        "capitulation_lower_wick_range_pct": {"type": "number", "minimum": 0, "maximum": 100},
+        "ma28_slope_lookback": {"type": "integer", "minimum": 1},
+        "ma28_slope_thresh_pct": {"type": "number", "exclusiveMinimum": 0},
+        "capitulation_drawdown_lookback": {"type": "integer", "minimum": 1}
+      }
+    },
+    "signals": {
+      "type": "object", "additionalProperties": false,
+      "required": ["breakout_volume_multiple", "short_breakdown_volume_multiple", "panic_volume_multiple", "pullback_tolerance_pct", "long_partial_take_profit_r", "momentum_exhaustion_gain_pct", "momentum_exhaustion_volume_ma", "momentum_exhaustion_reduce_fraction"],
+      "properties": {
+        "breakout_volume_multiple": {"type": "number", "exclusiveMinimum": 0},
+        "short_breakdown_volume_multiple": {"type": "number", "exclusiveMinimum": 0},
+        "panic_volume_multiple": {"type": "number", "exclusiveMinimum": 0},
+        "pullback_tolerance_pct": {"type": "number", "minimum": 0},
+        "long_partial_take_profit_r": {"type": "number", "exclusiveMinimum": 0},
+        "momentum_exhaustion_gain_pct": {"type": "number", "exclusiveMinimum": 0},
+        "momentum_exhaustion_volume_ma": {"type": "integer", "minimum": 1},
+        "momentum_exhaustion_reduce_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+      }
+    },
+    "risk": {
+      "type": "object", "additionalProperties": false,
+      "required": ["risk_per_trade_pct", "spot_max_exposure_pct", "futures_max_leverage", "max_drawdown_stop_pct", "stop_cooldown_candles", "round_trip_cost_assumption_pct", "structural_stop_atr_cap", "max_stop_pct", "min_stop_atr", "max_position_notional", "dca_weights"],
+      "properties": {
+        "risk_per_trade_pct": {"type": "number", "exclusiveMinimum": 0},
+        "spot_max_exposure_pct": {"type": "number", "exclusiveMinimum": 0},
+        "futures_max_leverage": {"type": "number", "minimum": 1},
+        "max_drawdown_stop_pct": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+        "stop_cooldown_candles": {"type": "integer", "minimum": 0},
+        "round_trip_cost_assumption_pct": {"type": "number", "minimum": 0},
+        "structural_stop_atr_cap": {"type": "number", "exclusiveMinimum": 0},
+        "max_stop_pct": {"type": "number", "exclusiveMinimum": 0},
+        "min_stop_atr": {"type": "number", "minimum": 0},
+        "max_position_notional": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "dca_weights": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "exclusiveMinimum": 0}}
+      }
+    },
+    "filters": {
+      "type": "object", "additionalProperties": false,
+      "required": ["min_atr_close_pct_for_breakout", "min_candles_between_trades"],
+      "properties": {
+        "min_atr_close_pct_for_breakout": {"type": "number", "minimum": 0},
+        "min_candles_between_trades": {"type": "integer", "minimum": 0}
+      }
+    },
+    "execution": {
+      "type": "object", "additionalProperties": false,
+      "required": ["paper_trading_only", "live_trading_enabled", "exchange_order_placement_enabled"],
+      "properties": {
+        "paper_trading_only": {"type": "boolean"},
+        "live_trading_enabled": {"type": "boolean"},
+        "exchange_order_placement_enabled": {"type": "boolean"}
+      }
+    },
+    "structure": {
+      "type": "object", "additionalProperties": false,
+      "required": ["pivot_left", "pivot_right", "lower_high_lookback", "bos_lookback"],
+      "properties": {
+        "pivot_left": {"type": "integer", "minimum": 1},
+        "pivot_right": {"type": "integer", "minimum": 1},
+        "lower_high_lookback": {"type": "integer", "minimum": 1},
+        "bos_lookback": {"type": "integer", "minimum": 1}
+      }
+    },
+    "backtest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["intrabar_priority", "slippage_bps"],
+      "properties": {
+        "intrabar_priority": {"const": "SL_FIRST"},
+        "slippage_bps": {"type": "number", "minimum": 0}
+      }
+    }
+  }
+}
