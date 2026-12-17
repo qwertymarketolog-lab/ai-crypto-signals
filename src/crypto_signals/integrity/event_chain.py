@@ -36,6 +36,32 @@ class IdempotencyResult(str, Enum):
     REPLAY = "REPLAY"
 
 
+
+def compute_record_hash(record: Mapping[str, Any], canonicalize: Canonicalizer) -> str:
+    """Hash Signal DNA while excluding its detached signature envelope."""
+    if not isinstance(record.get("immutability"), Mapping):
+        raise ValueError("immutability must be an object")
+    unsigned_record = dict(record)
+    unsigned_record.pop("immutability")
+    canonical_bytes = canonicalize(unsigned_record)
+    if not isinstance(canonical_bytes, bytes):
+        raise TypeError("canonicalizer must return bytes")
+    return hashlib.sha256(canonical_bytes).hexdigest()
+
+
+def verify_record_hash(record: Mapping[str, Any], canonicalize: Canonicalizer) -> bool:
+    """Return True only when the stored DNA record_hash matches its canonical content."""
+    immutability = record.get("immutability")
+    if not isinstance(immutability, Mapping):
+        raise ValueError("immutability must be an object")
+    stored_hash = immutability.get("record_hash")
+    if not isinstance(stored_hash, str) or not _HASH_RE.fullmatch(stored_hash):
+        raise ValueError("record_hash must be 64 lowercase hexadecimal characters")
+    if compute_record_hash(record, canonicalize) != stored_hash:
+        raise ValueError("record_hash mismatch (tampering)")
+    return True
+
+
 def compute_event_hash(event: Mapping[str, Any], canonicalize: Canonicalizer) -> str:
     """Compute v1 event hash using JCS bytes and the previous hash's ASCII hex."""
     previous_hash = event.get("prev_event_hash")
