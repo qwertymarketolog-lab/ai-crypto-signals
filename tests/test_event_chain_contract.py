@@ -10,7 +10,9 @@ from crypto_signals.integrity.event_chain import (
     IdempotencyResult,
     classify_idempotency,
     compute_event_hash,
+    compute_record_hash,
     verify_event_chain,
+    verify_record_hash,
 )
 
 
@@ -140,3 +142,28 @@ def test_checkpoint_binds_verified_tail_hash() -> None:
             expected_sequence=2,
             expected_tail_hash="f" * 64,
         )
+
+
+
+def test_signal_dna_record_hash_detects_tampering_and_excludes_signature() -> None:
+    record = {
+        "signal_id": "signal-1",
+        "decision": {"result": "HOLD"},
+        "immutability": {},
+    }
+    record_hash = compute_record_hash(record, jcs_ascii_test_canonicalizer)
+    record["immutability"] = {
+        "record_hash": record_hash,
+        "signature": "detached-signature",
+        "signature_algorithm": "Ed25519",
+        "key_id": "public-key",
+        "key_version": "1",
+    }
+    assert verify_record_hash(record, jcs_ascii_test_canonicalizer) is True
+
+    record["immutability"]["signature"] = "rotated-signature-metadata"
+    assert verify_record_hash(record, jcs_ascii_test_canonicalizer) is True
+
+    record["decision"]["result"] = "APPROVE"
+    with pytest.raises(ValueError, match="record_hash mismatch"):
+        verify_record_hash(record, jcs_ascii_test_canonicalizer)
