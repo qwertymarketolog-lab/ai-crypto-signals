@@ -40,6 +40,7 @@ def make_chain() -> list[dict]:
             "signal_id": "signal-a",
             "event_type": "SIGNAL_CREATED",
             "idempotency_key": "idem-1",
+            "canonicalization": "RFC8785-JCS-v1",
             "sequence": 1,
             "payload": {"record_hash": "a" * 64},
             "prev_event_hash": GENESIS_HASH,
@@ -49,6 +50,7 @@ def make_chain() -> list[dict]:
             "signal_id": "signal-b",
             "event_type": "RISK_DECIDED",
             "idempotency_key": "idem-2",
+            "canonicalization": "RFC8785-JCS-v1",
             "sequence": 2,
             "payload": {"decision": "HOLD"},
             "prev_event_hash": "",
@@ -167,3 +169,11 @@ def test_signal_dna_record_hash_detects_tampering_and_excludes_signature() -> No
     record["decision"]["result"] = "APPROVE"
     with pytest.raises(ValueError, match="record_hash mismatch"):
         verify_record_hash(record, jcs_ascii_test_canonicalizer)
+
+
+
+def test_unsupported_canonicalization_version_fails_closed() -> None:
+    events = make_chain()
+    events[0]["canonicalization"] = "unknown-v2"
+    with pytest.raises(EventChainVerificationError, match="unsupported canonicalization"):
+        verify_event_chain(events, jcs_ascii_test_canonicalizer)
