@@ -422,7 +422,7 @@ Each JSONL line is one event with these fields:
 - `sequence`: monotonically increasing global append sequence.
 - `prev_event_hash`: mandatory 64 lowercase hex characters.
 - `event_hash`: 64 lowercase hex characters.
-- `canonicalization`: versioned identifier, initially RFC8785.
+- `canonicalization`: versioned identifier; v1 verifier accepts only `RFC8785-JCS-v1`.
 - `signature`: optional event-level signature metadata; a public checkpoint signature authenticates the committed chain prefix and is the required inclusion proof.
 
 Initial event types:
