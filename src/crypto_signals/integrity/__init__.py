@@ -18,8 +18,8 @@ __all__ = [
     "IdempotencyConflict",
     "IdempotencyResult",
     "classify_idempotency",
-    "compute_record_hash",
     "compute_event_hash",
+    "compute_record_hash",
     "verify_event_chain",
     "verify_record_hash",
 ]
