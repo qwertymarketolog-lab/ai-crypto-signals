@@ -26,8 +26,26 @@ A research-first platform for cryptocurrency market data, quantitative analysis,
 
 - [BTCUSDT 4H SMA/Volume/ATR strategy specification](docs/strategies/BTCUSDT_4H_SMA_VOLUME_ATR.md)
 - [BTCUSDT 4H strategy configuration](config/strategies/btcusdt_4h.json)
+- [ADR 0003: Deterministic BTCUSDT 4H strategy semantics](docs/adr/0003-strategy-ambiguities.md)
 
 The strategy is disabled by default. The document records unresolved interpretation choices that must be fixed before performance claims or production use.
+
+## Architecture decisions
+
+- [ADR 0001: Modular monolith](docs/adr/0001-modular-monolith.md)
+- [ADR 0002: No live trading in MVP](docs/adr/0002-no-live-trading-mvp.md)
+- [ADR 0003: Strategy ambiguities](docs/adr/0003-strategy-ambiguities.md)
+- [ADR 0004: Independent Risk Engine](docs/adr/0004-independent-risk-engine.md)
+- [ADR 0005: Backtest Integrity Gate](docs/adr/0005-backtest-integrity-gate.md)
+- [ADR 0006: Event Log integrity and checkpoints](docs/adr/0006-event-log-integrity-and-checkpoints.md)
+
+## Product
+
+- [Product strategy](PRODUCT_STRATEGY.md)
+- [Competitive intelligence follow-up](docs/product/competitive-intelligence-followup.md)
+- [Signal DNA v1 specification](docs/specs/signal_dna_v1.md)
+- [Data Integrity v1](docs/specs/data_integrity_v1.md)
+- [Dataset Fingerprint and Backtest Identity v1](docs/specs/dataset_fingerprint_v1.md)
 
 ## Repository status
 
