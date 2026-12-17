@@ -93,7 +93,10 @@ def test_replayed_event_is_rejected(mutation: str) -> None:
 
 def test_identical_idempotency_retry_is_a_noop_reference() -> None:
     existing = {"idem-1": b'{"amount":"1.0000000000"}'}
-    assert classify_idempotency(existing, "idem-1", b'{"amount":"1.0000000000"}') is IdempotencyResult.REPLAY
+    result = classify_idempotency(
+        existing, "idem-1", b'{"amount":"1.0000000000"}'
+    )
+    assert result is IdempotencyResult.REPLAY
 
 
 def test_idempotency_key_reuse_with_changed_payload_is_conflict() -> None:
