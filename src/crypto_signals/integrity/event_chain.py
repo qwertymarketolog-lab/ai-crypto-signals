@@ -68,7 +68,7 @@ def verify_event_chain(
             raise EventChainVerificationError(index, "duplicate event_id (replay)")
         if event["idempotency_key"] in seen_idempotency_keys:
             raise EventChainVerificationError(index, "duplicate idempotency_key (replay)")
-        if event.get("sequence") != expected_sequence:
+        if type(event.get("sequence")) is not int or event["sequence"] != expected_sequence:
             raise EventChainVerificationError(index, "sequence is not contiguous")
         if event["prev_event_hash"] != previous_hash:
             raise EventChainVerificationError(index, "prev_event_hash does not match chain tail")
