@@ -38,7 +38,7 @@ Top-level fields:
 - `supersedes_id`: optional prior signal UUID when this record corrects/replaces an earlier signal.
 - `record_visibility`: mandatory `INTERNAL` or `PUBLIC`; omission is invalid.
 - `anchor_ref`: optional for `INTERNAL`; mandatory for `PUBLIC` and must resolve to a signed checkpoint covering the record's `SIGNAL_CREATED` event.
-- `immutability.record_hash`: hash of the canonical DNA record excluding this hash field.
+- `immutability.record_hash`: hash of the canonical DNA record with the entire top-level `immutability` object excluded from the hash input. This keeps the record hash independent of its detached signature and signature metadata.
 
 No `outcome`, `exit_price`, `pnl`, `fees`, `slippage`, `actual_price`, or mutable lifecycle status belongs in Signal DNA v1.
 
@@ -457,15 +457,15 @@ There is exactly one global append-only hash chain for the complete Event Log, n
 
 Signal DNA has its own record hash, independent of the global event chain:
 
-`record_hash = SHA256( JCS_UTF8(dna_without_hash) )`
+`record_hash = SHA256( JCS_UTF8(dna_without_immutability) )`
 
-Here `dna_without_hash` is the complete DNA object with only `immutability.record_hash` removed. Signal DNA does not contain `prev_record_hash`; do not combine the DNA record hash with the Event Log chain.
+Here `dna_without_immutability` is the complete DNA object with the entire top-level `immutability` object removed. This exclusion is mandatory: the detached signature is computed from `record_hash`, so including signature bytes or signature metadata in the record-hash input would create a circular dependency. Signal DNA does not contain `prev_record_hash`; do not combine the DNA record hash with the Event Log chain.
 
 ## 4. Canonical JSON, decimal representation, hashes, and signatures
 
 RFC 8785 JCS is the canonical JSON standard. In this specification, `canonical_json` is an exact alias for the UTF-8 byte sequence emitted by RFC 8785 JCS (`JCS_UTF8`); it never means ordinary `json.dumps(sort_keys=True)` or informal key sorting. Every hash input uses those exact bytes. The version identifier is `RFC8785-JCS-v1`. Financial decimal measurements remain decimal strings, not binary floating-point JSON numbers. The existing ten-decimal schema representation remains; normalization, negative zero, scale, rounding, and timestamp precision policies must be explicit and versioned. Reject NaN/Infinity. Hash exact UTF-8 JCS bytes.
 
-`record_hash = SHA256(JCS(dna_without_immutability_record_hash))`
+`record_hash = SHA256(JCS_UTF8(dna_without_immutability))`
 
 `event_hash = SHA256(JCS_UTF8(event_without_event_hash_and_prev_event_hash) || ASCII(prev_event_hash))`
 
