@@ -1,0 +1,105 @@
+"""Read-only verification primitives for the versioned Event Log contract.
+
+The caller must inject an RFC 8785 JCS canonicalizer. This module deliberately
+does not substitute Python's JSON encoder for JCS and does not implement storage,
+signing, or append concurrency.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Callable, Iterable, Mapping
+from enum import Enum
+from typing import Any
+
+GENESIS_HASH = "0" * 64
+_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+Canonicalizer = Callable[[Mapping[str, Any]], bytes]
+
+
+class EventChainVerificationError(ValueError):
+    """Raised when an event stream violates its integrity contract."""
+
+    def __init__(self, index: int, reason: str) -> None:
+        self.index = index
+        self.reason = reason
+        super().__init__(f"event[{index}]: {reason}")
+
+
+class IdempotencyConflict(ValueError):
+    """Raised when an idempotency key is reused for different canonical input."""
+
+
+class IdempotencyResult(str, Enum):
+    NEW = "NEW"
+    REPLAY = "REPLAY"
+
+
+def compute_event_hash(event: Mapping[str, Any], canonicalize: Canonicalizer) -> str:
+    """Compute v1 event hash using JCS bytes and the previous hash's ASCII hex."""
+    previous_hash = event.get("prev_event_hash")
+    if not isinstance(previous_hash, str) or not _HASH_RE.fullmatch(previous_hash):
+        raise ValueError("prev_event_hash must be 64 lowercase hexadecimal characters")
+    unhashed = dict(event)
+    unhashed.pop("event_hash", None)
+    unhashed.pop("prev_event_hash", None)
+    canonical_bytes = canonicalize(unhashed)
+    if not isinstance(canonical_bytes, bytes):
+        raise TypeError("canonicalizer must return bytes")
+    return hashlib.sha256(canonical_bytes + previous_hash.encode("ascii")).hexdigest()
+
+
+def verify_event_chain(
+    events: Iterable[Mapping[str, Any]], canonicalize: Canonicalizer
+) -> int:
+    """Verify a complete chain from genesis; return the verified event count."""
+    previous_hash = GENESIS_HASH
+    seen_event_ids: set[str] = set()
+    seen_idempotency_keys: set[str] = set()
+    expected_sequence = 1
+    count = 0
+
+    for index, event in enumerate(events):
+        for field in ("event_id", "idempotency_key", "event_hash", "prev_event_hash"):
+            if not isinstance(event.get(field), str) or not event[field]:
+                raise EventChainVerificationError(index, f"missing or invalid {field}")
+        if event["event_id"] in seen_event_ids:
+            raise EventChainVerificationError(index, "duplicate event_id (replay)")
+        if event["idempotency_key"] in seen_idempotency_keys:
+            raise EventChainVerificationError(index, "duplicate idempotency_key (replay)")
+        if event.get("sequence") != expected_sequence:
+            raise EventChainVerificationError(index, "sequence is not contiguous")
+        if event["prev_event_hash"] != previous_hash:
+            raise EventChainVerificationError(index, "prev_event_hash does not match chain tail")
+        if not _HASH_RE.fullmatch(event["event_hash"]):
+            raise EventChainVerificationError(index, "event_hash must be lowercase SHA-256 hex")
+        try:
+            computed = compute_event_hash(event, canonicalize)
+        except (TypeError, ValueError) as exc:
+            raise EventChainVerificationError(index, str(exc)) from exc
+        if computed != event["event_hash"]:
+            raise EventChainVerificationError(index, "event_hash mismatch (tampering)")
+        seen_event_ids.add(event["event_id"])
+        seen_idempotency_keys.add(event["idempotency_key"])
+        previous_hash = computed
+        expected_sequence += 1
+        count += 1
+
+    return count
+
+
+def classify_idempotency(
+    existing_payloads: Mapping[str, bytes], key: str, canonical_payload: bytes
+) -> IdempotencyResult:
+    """Return REPLAY for byte-identical retry; reject key reuse with changed payload."""
+    if not key:
+        raise ValueError("idempotency key must be non-empty")
+    if not isinstance(canonical_payload, bytes):
+        raise TypeError("canonical_payload must be bytes")
+    existing = existing_payloads.get(key)
+    if existing is None:
+        return IdempotencyResult.NEW
+    if existing != canonical_payload:
+        raise IdempotencyConflict("idempotency key reused with different canonical payload")
+    return IdempotencyResult.REPLAY
