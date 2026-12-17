@@ -14,6 +14,7 @@ from enum import Enum
 from typing import Any
 
 GENESIS_HASH = "0" * 64
+SUPPORTED_CANONICALIZATION = "RFC8785-JCS-v1"
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 Canonicalizer = Callable[[Mapping[str, Any]], bytes]
 
@@ -91,9 +92,11 @@ def verify_event_chain(
     count = 0
 
     for index, event in enumerate(events):
-        for field in ("event_id", "idempotency_key", "event_hash", "prev_event_hash"):
+        for field in ("event_id", "idempotency_key", "event_hash", "prev_event_hash", "canonicalization"):
             if not isinstance(event.get(field), str) or not event[field]:
                 raise EventChainVerificationError(index, f"missing or invalid {field}")
+        if event["canonicalization"] != SUPPORTED_CANONICALIZATION:
+            raise EventChainVerificationError(index, "unsupported canonicalization version")
         if event["event_id"] in seen_event_ids:
             raise EventChainVerificationError(index, "duplicate event_id (replay)")
         if event["idempotency_key"] in seen_idempotency_keys:
@@ -124,7 +127,7 @@ def verify_event_chain(
                 count, "checkpoint sequence does not match event count"
             )
     if expected_tail_hash is not None:
-        if not _HASH_RE.fullmatch(expected_tail_hash):
+        if not isinstance(expected_tail_hash, str) or not _HASH_RE.fullmatch(expected_tail_hash):
             raise ValueError("expected_tail_hash must be 64 lowercase hexadecimal characters")
         if previous_hash != expected_tail_hash:
             raise EventChainVerificationError(count, "checkpoint tail hash does not match chain")
