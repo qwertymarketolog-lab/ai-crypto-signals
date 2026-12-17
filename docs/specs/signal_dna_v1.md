@@ -423,7 +423,7 @@ Each JSONL line is one event with these fields:
 - `prev_event_hash`: mandatory 64 lowercase hex characters.
 - `event_hash`: 64 lowercase hex characters.
 - `canonicalization`: versioned identifier, initially RFC8785.
-- `signature`: Ed25519 signature metadata under internal/public signing policy.
+- `signature`: optional event-level signature metadata; a public checkpoint signature authenticates the committed chain prefix and is the required inclusion proof.
 
 Initial event types:
 - `SIGNAL_CREATED`
@@ -467,7 +467,7 @@ RFC 8785 JCS is the canonical JSON standard. In this specification, `canonical_j
 
 `record_hash = SHA256(JCS(dna_without_immutability_record_hash))`
 
-`event_hash = SHA256(JCS(event_without_event_hash_and_prev_event_hash) || UTF8(prev_event_hash))`
+`event_hash = SHA256(JCS_UTF8(event_without_event_hash_and_prev_event_hash) || ASCII(prev_event_hash))`
 
 The idempotency key is computed from a versioned canonical decision identity containing at least proposal/signal identity, strategy ID/version, config hash, data fingerprint, source candle close time, side, and decision inputs. The writer contract MUST freeze the exact field set and domain-separation prefix before a persistent writer is implemented. Identical canonical inputs yield the same key; a retry with the same key and byte-identical canonical payload is an idempotent no-op/reference, while reuse with a different canonical payload is a conflict. An already-appended event with a repeated event ID or idempotency key is invalid during chain verification.
 
