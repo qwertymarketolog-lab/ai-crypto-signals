@@ -37,12 +37,15 @@ The strategy is disabled by default. The document records unresolved interpretat
 - [ADR 0003: Strategy ambiguities](docs/adr/0003-strategy-ambiguities.md)
 - [ADR 0004: Independent Risk Engine](docs/adr/0004-independent-risk-engine.md)
 - [ADR 0005: Backtest Integrity Gate](docs/adr/0005-backtest-integrity-gate.md)
+- [ADR 0006: Event Log integrity and checkpoints](docs/adr/0006-event-log-integrity-and-checkpoints.md)
 
 ## Product
 
 - [Product strategy](PRODUCT_STRATEGY.md)
 - [Competitive intelligence follow-up](docs/product/competitive-intelligence-followup.md)
 - [Signal DNA v1 specification](docs/specs/signal_dna_v1.md)
+- [Data Integrity v1](docs/specs/data_integrity_v1.md)
+- [Dataset Fingerprint and Backtest Identity v1](docs/specs/dataset_fingerprint_v1.md)
 
 ## Repository status
 
