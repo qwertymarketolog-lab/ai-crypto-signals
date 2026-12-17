@@ -94,7 +94,9 @@ def verify_event_chain(
         if type(expected_sequence) is not int or expected_sequence < 0:
             raise ValueError("expected_sequence must be a non-negative integer")
         if count != expected_sequence:
-            raise EventChainVerificationError(count, "checkpoint sequence does not match event count")
+            raise EventChainVerificationError(
+                count, "checkpoint sequence does not match event count"
+            )
     if expected_tail_hash is not None:
         if not _HASH_RE.fullmatch(expected_tail_hash):
             raise ValueError("expected_tail_hash must be 64 lowercase hexadecimal characters")
