@@ -6,8 +6,8 @@ from crypto_signals.integrity.event_chain import (
     IdempotencyConflict,
     IdempotencyResult,
     classify_idempotency,
-    compute_record_hash,
     compute_event_hash,
+    compute_record_hash,
     verify_event_chain,
     verify_record_hash,
 )
