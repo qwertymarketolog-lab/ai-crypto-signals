@@ -36,7 +36,8 @@ Top-level fields:
 - `risk_decision`: immutable APPROVE/REJECT/HOLD verdict and reason codes.
 - `planned_execution`: mode and planned price only; no actual fill fields.
 - `supersedes_id`: optional prior signal UUID when this record corrects/replaces an earlier signal.
-- `anchor_ref`: optional in MVP; required before a record is represented as a publicly verified track record.
+- `record_visibility`: mandatory `INTERNAL` or `PUBLIC`; omission is invalid.
+- `anchor_ref`: optional for `INTERNAL`; mandatory for `PUBLIC` and must resolve to a signed checkpoint covering the record's `SIGNAL_CREATED` event.
 - `immutability.record_hash`: hash of the canonical DNA record excluding this hash field.
 
 No `outcome`, `exit_price`, `pnl`, `fees`, `slippage`, `actual_price`, or mutable lifecycle status belongs in Signal DNA v1.
@@ -53,99 +54,295 @@ The following is the normative JSON Schema for the immutable DNA envelope. Decim
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "dna_version", "signal_id", "strategy_id", "strategy_version",
-    "config_hash", "data_fingerprint", "integrity_report_id", "gate_report_id",
-    "idempotency_key", "commit_sha", "created_at", "candle_close_time",
-    "symbol", "timeframe", "side", "regime", "signal_type",
-    "evidence", "risk_proposal", "risk_decision",
-    "planned_execution", "immutability"
+    "dna_version",
+    "signal_id",
+    "strategy_id",
+    "strategy_version",
+    "config_hash",
+    "data_fingerprint",
+    "integrity_report_id",
+    "gate_report_id",
+    "idempotency_key",
+    "commit_sha",
+    "created_at",
+    "candle_close_time",
+    "symbol",
+    "timeframe",
+    "record_visibility",
+    "side",
+    "regime",
+    "signal_type",
+    "evidence",
+    "risk_proposal",
+    "risk_decision",
+    "planned_execution",
+    "immutability"
   ],
   "properties": {
-    "dna_version": {"const": "1.0"},
-    "signal_id": {"type": "string", "format": "uuid"},
-    "strategy_id": {"type": "string", "minLength": 1},
-    "strategy_version": {"type": "string", "minLength": 1},
-    "config_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
-    "commit_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-    "created_at": {"type": "string", "format": "date-time"},
-    "candle_close_time": {"type": "string", "format": "date-time"},
-    "symbol": {"type": "string", "pattern": "^[A-Z0-9]+$"},
-    "timeframe": {"type": "string", "minLength": 1},
-    "side": {"enum": ["LONG", "SHORT"]},
-    "regime": {"enum": ["BULL", "BEAR", "CAPITULATION", "NEUTRAL"]},
-    "signal_type": {"type": "string", "minLength": 1},
-    "supersedes_id": {"type": "string", "format": "uuid"},
-    "anchor_ref": {"type": "string", "minLength": 1},
-    "data_fingerprint": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
-    "integrity_report_id": {"type": "string", "format": "uuid"},
-    "gate_report_id": {"type": "string", "format": "uuid"},
-    "idempotency_key": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "dna_version": {
+      "const": "1.0"
+    },
+    "signal_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "strategy_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "strategy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "config_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "commit_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "candle_close_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "symbol": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]+$"
+    },
+    "timeframe": {
+      "type": "string",
+      "minLength": 1
+    },
+    "side": {
+      "enum": [
+        "LONG",
+        "SHORT"
+      ]
+    },
+    "regime": {
+      "enum": [
+        "BULL",
+        "BEAR",
+        "CAPITULATION",
+        "NEUTRAL"
+      ]
+    },
+    "signal_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "supersedes_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "anchor_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data_fingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "integrity_report_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "gate_report_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
     "evidence": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "close", "ma7", "ma14", "ma28", "ma28_slope_pct",
-        "atr", "vol", "vol_ma10", "pivot_highs", "pivot_lows",
-        "is_lower_high", "data_ready"
+        "close",
+        "ma7",
+        "ma14",
+        "ma28",
+        "ma28_slope_pct",
+        "atr",
+        "vol",
+        "vol_ma10",
+        "pivot_highs",
+        "pivot_lows",
+        "is_lower_high",
+        "data_ready"
       ],
       "properties": {
-        "close": {"$ref": "#/$defs/decimal"},
-        "ma7": {"$ref": "#/$defs/decimal"},
-        "ma14": {"$ref": "#/$defs/decimal"},
-        "ma28": {"$ref": "#/$defs/decimal"},
-        "ma28_slope_pct": {"$ref": "#/$defs/decimal"},
-        "atr": {"$ref": "#/$defs/decimal"},
-        "vol": {"$ref": "#/$defs/decimal"},
-        "vol_ma10": {"$ref": "#/$defs/decimal"},
-        "pivot_highs": {"type": "array", "items": {"$ref": "#/$defs/pivot"}},
-        "pivot_lows": {"type": "array", "items": {"$ref": "#/$defs/pivot"}},
-        "is_lower_high": {"type": "boolean"},
-        "data_ready": {"type": "boolean"}
+        "close": {
+          "$ref": "#/$defs/decimal"
+        },
+        "ma7": {
+          "$ref": "#/$defs/decimal"
+        },
+        "ma14": {
+          "$ref": "#/$defs/decimal"
+        },
+        "ma28": {
+          "$ref": "#/$defs/decimal"
+        },
+        "ma28_slope_pct": {
+          "$ref": "#/$defs/decimal"
+        },
+        "atr": {
+          "$ref": "#/$defs/decimal"
+        },
+        "vol": {
+          "$ref": "#/$defs/decimal"
+        },
+        "vol_ma10": {
+          "$ref": "#/$defs/decimal"
+        },
+        "pivot_highs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pivot"
+          }
+        },
+        "pivot_lows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pivot"
+          }
+        },
+        "is_lower_high": {
+          "type": "boolean"
+        },
+        "data_ready": {
+          "type": "boolean"
+        }
       }
     },
     "risk_proposal": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["entry_price", "stop_loss", "take_profit", "risk_pct"],
+      "required": [
+        "entry_price",
+        "stop_loss",
+        "take_profit",
+        "risk_pct"
+      ],
       "properties": {
-        "entry_price": {"$ref": "#/$defs/decimal"},
-        "stop_loss": {"$ref": "#/$defs/decimal"},
-        "take_profit": {"oneOf": [{"$ref": "#/$defs/decimal"}, {"type": "null"}]},
-        "risk_pct": {"$ref": "#/$defs/decimal"}
+        "entry_price": {
+          "$ref": "#/$defs/decimal"
+        },
+        "stop_loss": {
+          "$ref": "#/$defs/decimal"
+        },
+        "take_profit": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/decimal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "risk_pct": {
+          "$ref": "#/$defs/decimal"
+        }
       }
     },
     "risk_decision": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["decision", "reasons", "decided_at", "policy_version"],
+      "required": [
+        "decision",
+        "reasons",
+        "decided_at",
+        "policy_version"
+      ],
       "properties": {
-        "decision": {"enum": ["APPROVE", "REJECT", "HOLD"]},
-        "reasons": {"type": "array", "items": {"type": "string"}},
-        "decided_at": {"type": "string", "format": "date-time"},
-        "policy_version": {"type": "string", "minLength": 1}
+        "decision": {
+          "enum": [
+            "APPROVE",
+            "REJECT",
+            "HOLD"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "planned_execution": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode", "planned_price"],
+      "required": [
+        "mode",
+        "planned_price"
+      ],
       "properties": {
-        "mode": {"enum": ["BACKTEST", "PAPER"]},
-        "planned_price": {"$ref": "#/$defs/decimal"},
-        "planned_at": {"type": "string", "format": "date-time"}
+        "mode": {
+          "enum": [
+            "BACKTEST",
+            "PAPER"
+          ]
+        },
+        "planned_price": {
+          "$ref": "#/$defs/decimal"
+        },
+        "planned_at": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     },
     "immutability": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["record_hash"],
+      "required": [
+        "record_hash"
+      ],
       "properties": {
-        "record_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "signature": {"type": "string", "contentEncoding": "base64"},
-        "signature_algorithm": {"const": "Ed25519"},
-        "key_id": {"type": "string", "minLength": 1},
-        "key_version": {"type": "string", "minLength": 1}
+        "record_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "minLength": 1
+        },
+        "signature_algorithm": {
+          "const": "Ed25519"
+        },
+        "key_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key_version": {
+          "type": "string",
+          "minLength": 1
+        }
       }
+    },
+    "record_visibility": {
+      "enum": [
+        "INTERNAL",
+        "PUBLIC"
+      ]
     }
   },
   "$defs": {
@@ -156,14 +353,56 @@ The following is the normative JSON Schema for the immutable DNA envelope. Decim
     "pivot": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["form_index", "confirm_index", "value"],
+      "required": [
+        "form_index",
+        "confirm_index",
+        "value"
+      ],
       "properties": {
-        "form_index": {"type": "integer", "minimum": 0},
-        "confirm_index": {"type": "integer", "minimum": 0},
-        "value": {"$ref": "#/$defs/decimal"}
+        "form_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confirm_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "value": {
+          "$ref": "#/$defs/decimal"
+        }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "record_visibility": {
+            "const": "PUBLIC"
+          }
+        },
+        "required": [
+          "record_visibility"
+        ]
+      },
+      "then": {
+        "required": [
+          "anchor_ref"
+        ],
+        "properties": {
+          "immutability": {
+            "required": [
+              "record_hash",
+              "signature",
+              "signature_algorithm",
+              "key_id",
+              "key_version"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }
 ```
 
@@ -210,7 +449,7 @@ There is exactly one global append-only hash chain for the complete Event Log, n
 - Every later event's `prev_event_hash` equals the preceding line's `event_hash`.
 - To avoid hashing the previous hash twice, define `event_without_hash` as the event object with both `event_hash` and `prev_event_hash` removed. Then:
 
-`event_hash = SHA256( UTF8(canonical_json(event_without_hash)) || UTF8(prev_event_hash) )`
+`event_hash = SHA256( JCS_UTF8(event_without_hash) || ASCII(prev_event_hash) )`
 
 - `event_hash` is lowercase hexadecimal without a `sha256:` prefix.
 
@@ -218,25 +457,25 @@ There is exactly one global append-only hash chain for the complete Event Log, n
 
 Signal DNA has its own record hash, independent of the global event chain:
 
-`record_hash = SHA256( UTF8(canonical_json(dna_without_hash)) )`
+`record_hash = SHA256( JCS_UTF8(dna_without_hash) )`
 
 Here `dna_without_hash` is the complete DNA object with only `immutability.record_hash` removed. Signal DNA does not contain `prev_record_hash`; do not combine the DNA record hash with the Event Log chain.
 
 ## 4. Canonical JSON, decimal representation, hashes, and signatures
 
-RFC 8785 JCS is the canonical JSON standard. Informal key sorting is not a substitute for JCS. Financial decimal measurements remain decimal strings, not binary floating-point JSON numbers. The existing ten-decimal schema representation remains; normalization, negative zero, scale, rounding, and timestamp precision policies must be explicit and versioned. Reject NaN/Infinity. Hash exact UTF-8 JCS bytes.
+RFC 8785 JCS is the canonical JSON standard. In this specification, `canonical_json` is an exact alias for the UTF-8 byte sequence emitted by RFC 8785 JCS (`JCS_UTF8`); it never means ordinary `json.dumps(sort_keys=True)` or informal key sorting. Every hash input uses those exact bytes. The version identifier is `RFC8785-JCS-v1`. Financial decimal measurements remain decimal strings, not binary floating-point JSON numbers. The existing ten-decimal schema representation remains; normalization, negative zero, scale, rounding, and timestamp precision policies must be explicit and versioned. Reject NaN/Infinity. Hash exact UTF-8 JCS bytes.
 
 `record_hash = SHA256(JCS(dna_without_immutability_record_hash))`
 
 `event_hash = SHA256(JCS(event_without_event_hash_and_prev_event_hash) || UTF8(prev_event_hash))`
 
-The idempotency key is computed from a versioned canonical decision identity containing at least proposal/signal identity, strategy ID/version, config hash, data fingerprint, source candle close time, side, and decision inputs. Fix the exact field set and domain-separation prefix in the writer contract. Identical canonical inputs yield the same key; conflicting payload reuse is rejected.
+The idempotency key is computed from a versioned canonical decision identity containing at least proposal/signal identity, strategy ID/version, config hash, data fingerprint, source candle close time, side, and decision inputs. The writer contract MUST freeze the exact field set and domain-separation prefix before a persistent writer is implemented. Identical canonical inputs yield the same key; a retry with the same key and byte-identical canonical payload is an idempotent no-op/reference, while reuse with a different canonical payload is a conflict. An already-appended event with a repeated event ID or idempotency key is invalid during chain verification.
 
 ### Signature semantics
 
 A record hash detects changes relative to an expected digest; it does not establish authorship. Ed25519 verifies that the holder of a private key signed the defined canonical digest. It does not prove market-data truth, event-log completeness, or trusted time.
 
-Internal MVP signatures require explicit dependency and key-management approval. Public verification requires an Ed25519 signature, key ID/version, published verification key, and trusted checkpoint reference. anchor_ref is optional in MVP and required for public verified-track-record claims.
+Internal MVP records use record_visibility=INTERNAL; signatures may be absent until the Ed25519 dependency and key-management design are approved. Public records use record_visibility=PUBLIC and MUST carry an Ed25519 signature, key ID/version, a published verification key, and anchor_ref to a signed checkpoint. The schema enforces this conditional requirement. The DNA signature input is UTF8(ACS:SIGNAL-DNA:v1\\0) concatenated with bytes.fromhex(record_hash); the signature is detached and base64-encoded. record_hash is not a signature. A public record is not publicly verified until its SIGNAL_CREATED event is included in the checkpoint's verified chain prefix.
 
 Do not add RFC 8785 or Ed25519 dependencies without explicit approval after package/version, Python compatibility, maintenance, and license review.
 
@@ -265,7 +504,8 @@ The utility is specified here but is not implemented by this documentation chang
 
 ## 7. Required tests before implementation is accepted
 
-- Canonicalization produces stable hashes across key insertion order and process runs.
+- Canonicalization produces RFC 8785 JCS test-vector-compatible bytes and stable hashes across key insertion order and process runs.
+- Schema rejects PUBLIC records missing anchor_ref, signature, signature_algorithm, key_id, or key_version; INTERNAL records may omit signing metadata.
 - Changing any DNA field changes its record hash; changing a stored record without updating its hash is detected.
 - Changing event payload, event type, timestamp, or previous hash is detected.
 - Reordering, deleting, duplicating, truncating, or inserting an event is detected.
