@@ -491,7 +491,7 @@ Do not add RFC 8785 or Ed25519 dependencies without explicit approval after pack
 
 ## 6. Verification utility
 
-A future `scripts/verify_event_chain.py` must:
+The current `crypto_signals.integrity.event_chain` module implements injected-canonicalizer primitives for DNA record-hash verification, event-hash computation, global-chain verification, checkpoint sequence/tail binding, and idempotency classification. It is not a complete verifier: it does not parse JSONL, implement RFC 8785 itself, verify Ed25519 signatures/checkpoint signatures, persist events, or serialize concurrent appends. A future `scripts/verify_event_chain.py` must:
 1. Read `events.jsonl` in physical line order.
 2. Validate each event envelope and unique `event_id`.
 3. Check the first `prev_event_hash` equals GENESIS_HASH.
