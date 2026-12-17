@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Callable, Iterable, Mapping
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 GENESIS_HASH = "0" * 64
@@ -33,7 +33,7 @@ class IdempotencyConflict(ValueError):
     """Raised when an idempotency key is reused for different canonical input."""
 
 
-class IdempotencyResult(str, Enum):
+class IdempotencyResult(StrEnum):
     NEW = "NEW"
     REPLAY = "REPLAY"
 
