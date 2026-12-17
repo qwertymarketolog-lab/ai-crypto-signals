@@ -22,3 +22,36 @@ def test_embedded_signal_dna_schema_is_valid_and_fail_closed() -> None:
     properties = schema["properties"]
     forbidden = {"outcome", "exit_price", "pnl", "fees", "slippage", "actual_price"}
     assert forbidden.isdisjoint(properties)
+
+
+def test_signal_dna_requires_integrity_and_gate_provenance() -> None:
+    schema = load_signal_dna_schema()
+    required = set(schema["required"])
+
+    assert {
+        "data_fingerprint",
+        "integrity_report_id",
+        "gate_report_id",
+        "idempotency_key",
+    }.issubset(required)
+
+
+def test_signal_dna_semantic_enums_remain_fail_closed() -> None:
+    schema = load_signal_dna_schema()
+    properties = schema["properties"]
+
+    assert properties["side"]["enum"] == ["LONG", "SHORT"]
+    assert properties["risk_decision"]["properties"]["decision"]["enum"] == [
+        "APPROVE",
+        "REJECT",
+        "HOLD",
+    ]
+
+
+def test_signal_dna_public_signature_metadata_is_explicit() -> None:
+    schema = load_signal_dna_schema()
+    immutability = schema["properties"]["immutability"]["properties"]
+
+    assert immutability["signature_algorithm"]["const"] == "Ed25519"
+    assert "key_id" in immutability
+    assert "key_version" in immutability
