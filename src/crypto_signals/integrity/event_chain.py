@@ -16,6 +16,7 @@ from typing import Any
 GENESIS_HASH = "0" * 64
 SUPPORTED_CANONICALIZATION = "RFC8785-JCS-v1"
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+_IDEMPOTENCY_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 Canonicalizer = Callable[[Mapping[str, Any]], bytes]
 
 
@@ -95,6 +96,8 @@ def verify_event_chain(
         for field in ("event_id", "idempotency_key", "event_hash", "prev_event_hash", "canonicalization"):
             if not isinstance(event.get(field), str) or not event[field]:
                 raise EventChainVerificationError(index, f"missing or invalid {field}")
+        if not _IDEMPOTENCY_RE.fullmatch(event["idempotency_key"]):
+            raise EventChainVerificationError(index, "idempotency_key must be a SHA-256 key")
         if event["canonicalization"] != SUPPORTED_CANONICALIZATION:
             raise EventChainVerificationError(index, "unsupported canonicalization version")
         if event["event_id"] in seen_event_ids:
@@ -139,8 +142,8 @@ def classify_idempotency(
     existing_payloads: Mapping[str, bytes], key: str, canonical_payload: bytes
 ) -> IdempotencyResult:
     """Return REPLAY for byte-identical retry; reject key reuse with changed payload."""
-    if not key:
-        raise ValueError("idempotency key must be non-empty")
+    if not isinstance(key, str) or not _IDEMPOTENCY_RE.fullmatch(key):
+        raise ValueError("idempotency key must be sha256 plus 64 lowercase hexadecimal characters")
     if not isinstance(canonical_payload, bytes):
         raise TypeError("canonical_payload must be bytes")
     existing = existing_payloads.get(key)
