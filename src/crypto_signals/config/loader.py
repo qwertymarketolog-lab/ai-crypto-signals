@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping
+from types import MappingProxyType
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -49,7 +50,7 @@ _NESTED_KEYS = {
 
 @dataclass(frozen=True, slots=True)
 class StrategyConfig:
-    """Validated strategy config; nested sections are read-only by convention."""
+    """Validated strategy config with recursively immutable nested sections."""
 
     schema_version: str
     strategy_id: str
@@ -68,6 +69,43 @@ class StrategyConfig:
     execution: Mapping[str, Any]
     structure: Mapping[str, Any]
     backtest: Mapping[str, Any]
+
+    def __post_init__(self) -> None:
+        for name in _NESTED_KEYS:
+            object.__setattr__(self, name, deep_freeze(getattr(self, name)))
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a detached JSON-serializable copy of the validated config."""
+        return {
+            "schema_version": self.schema_version,
+            "strategy_id": self.strategy_id,
+            "strategy_version": self.strategy_version,
+            "symbol": self.symbol,
+            "market_type": self.market_type,
+            "timeframe": self.timeframe,
+            "enabled": self.enabled,
+            "allow_short": self.allow_short,
+            "use_only_closed_candles": self.use_only_closed_candles,
+            **{name: deep_thaw(getattr(self, name)) for name in _NESTED_KEYS},
+        }
+
+
+def deep_freeze(value: Any) -> Any:
+    """Recursively freeze JSON-like mappings and sequences."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: deep_freeze(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(deep_freeze(item) for item in value)
+    return value
+
+
+def deep_thaw(value: Any) -> Any:
+    """Return detached mutable JSON-like containers for serialization."""
+    if isinstance(value, Mapping):
+        return {key: deep_thaw(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [deep_thaw(item) for item in value]
+    return value
 
 
 def _require(condition: bool, message: str) -> None:
