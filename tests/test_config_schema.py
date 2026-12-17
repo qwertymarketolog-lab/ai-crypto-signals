@@ -110,3 +110,39 @@ def test_config_loader_does_not_mutate_input() -> None:
     original = copy.deepcopy(data)
     validate_strategy_config(data)
     assert data == original
+
+
+def test_strategy_config_is_deeply_immutable() -> None:
+    config = validate_strategy_config(config_data())
+
+    with pytest.raises(TypeError):
+        config.risk["max_stop_pct"] = 2.0
+
+    with pytest.raises(TypeError):
+        config.risk["nested"] = {}
+
+    with pytest.raises(TypeError):
+        config.risk["dca_weights"][0] = 0.99
+
+    with pytest.raises(AttributeError):
+        config.risk["dca_weights"].append(0.99)
+
+
+def test_strategy_config_to_dict_is_detached_and_json_serializable() -> None:
+    config = validate_strategy_config(config_data())
+    serialized = json.dumps(config.to_dict(), sort_keys=True)
+    restored = json.loads(serialized)
+
+    assert restored == config_data()
+    restored["risk"]["dca_weights"][0] = 0.99
+    assert config.risk["dca_weights"][0] != 0.99
+
+
+def test_strategy_config_freeze_does_not_mutate_input() -> None:
+    data = config_data()
+    original = copy.deepcopy(data)
+    config = validate_strategy_config(data)
+
+    assert data == original
+    with pytest.raises(TypeError):
+        config.execution["live_trading_enabled"] = True
