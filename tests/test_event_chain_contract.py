@@ -26,8 +26,14 @@ def jcs_ascii_test_canonicalizer(value: dict) -> bytes:
         elif isinstance(item, list):
             for nested in item:
                 validate(nested)
-        elif isinstance(item, float):
-            raise AssertionError("test vectors intentionally prohibit floating-point numbers")
+        elif isinstance(item, str):
+            assert item.isascii()
+        elif isinstance(item, int) and not isinstance(item, bool):
+            assert abs(item) <= (2**53 - 1)
+        elif item is None or isinstance(item, bool):
+            return
+        else:
+            raise AssertionError(f"unsupported test-vector type: {type(item).__name__}")
 
     validate(value)
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
@@ -150,7 +156,6 @@ def test_checkpoint_binds_verified_tail_hash() -> None:
         )
 
 
-
 def test_signal_dna_record_hash_detects_tampering_and_excludes_signature() -> None:
     record = {
         "signal_id": "signal-1",
@@ -173,7 +178,6 @@ def test_signal_dna_record_hash_detects_tampering_and_excludes_signature() -> No
     record["decision"]["result"] = "APPROVE"
     with pytest.raises(ValueError, match="record_hash mismatch"):
         verify_record_hash(record, jcs_ascii_test_canonicalizer)
-
 
 
 def test_unsupported_canonicalization_version_fails_closed() -> None:
