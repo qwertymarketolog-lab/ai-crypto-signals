@@ -146,3 +146,15 @@ def test_strategy_config_freeze_does_not_mutate_input() -> None:
     assert data == original
     with pytest.raises(TypeError):
         config.execution["live_trading_enabled"] = True
+
+def test_strategy_config_is_detached_from_source_after_construction() -> None:
+    data = config_data()
+    config = validate_strategy_config(data)
+
+    data["risk"]["max_stop_pct"] = 99.0
+    data["risk"]["dca_weights"][0] = 0.99
+    data["execution"]["paper_trading_only"] = False
+
+    assert config.risk["max_stop_pct"] != 99.0
+    assert config.risk["dca_weights"][0] != 0.99
+    assert config.execution["paper_trading_only"] is True
