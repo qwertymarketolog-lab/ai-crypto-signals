@@ -58,7 +58,7 @@ A future verifier validates schema, sequence continuity, unique IDs, idempotency
 
 ## Consequences
 
-Event order and append concurrency are correctness requirements; idempotency is enforced at append; hash consistency and authorship are separate properties; external notarization/blockchain is not required for MVP. Verification and signing remain specified until implemented and independently tested.
+Event order and append concurrency are correctness requirements; idempotency is enforced at append; hash consistency and authorship are separate properties; external notarization/blockchain is not required for MVP. Read-only hash-chain and idempotency primitives are implemented; persistent append, full independent verification, checkpoint-signature verification, and signing remain unimplemented.
 
 ## Out of scope
 
