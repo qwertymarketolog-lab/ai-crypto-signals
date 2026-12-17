@@ -39,7 +39,7 @@ def make_chain() -> list[dict]:
             "event_id": "event-1",
             "signal_id": "signal-a",
             "event_type": "SIGNAL_CREATED",
-            "idempotency_key": "idem-1",
+            "idempotency_key": "sha256:" + "1" * 64,
             "canonicalization": "RFC8785-JCS-v1",
             "sequence": 1,
             "payload": {"record_hash": "a" * 64},
@@ -49,7 +49,7 @@ def make_chain() -> list[dict]:
             "event_id": "event-2",
             "signal_id": "signal-b",
             "event_type": "RISK_DECIDED",
-            "idempotency_key": "idem-2",
+            "idempotency_key": "sha256:" + "2" * 64,
             "canonicalization": "RFC8785-JCS-v1",
             "sequence": 2,
             "payload": {"decision": "HOLD"},
@@ -96,21 +96,23 @@ def test_replayed_event_is_rejected(mutation: str) -> None:
 
 
 def test_identical_idempotency_retry_is_a_noop_reference() -> None:
-    existing = {"idem-1": b'{"amount":"1.0000000000"}'}
+    key = "sha256:" + "1" * 64
+    existing = {key: b'{"amount":"1.0000000000"}'}
     result = classify_idempotency(
-        existing, "idem-1", b'{"amount":"1.0000000000"}'
+        existing, key, b'{"amount":"1.0000000000"}'
     )
     assert result is IdempotencyResult.REPLAY
 
 
 def test_idempotency_key_reuse_with_changed_payload_is_conflict() -> None:
-    existing = {"idem-1": b'{"amount":"1.0000000000"}'}
+    key = "sha256:" + "1" * 64
+    existing = {key: b'{"amount":"1.0000000000"}'}
     with pytest.raises(IdempotencyConflict):
-        classify_idempotency(existing, "idem-1", b'{"amount":"2.0000000000"}')
+        existing, key, b'{"amount":"1.0000000000"}'
 
 
 def test_new_idempotency_key_is_new() -> None:
-    assert classify_idempotency({}, "idem-new", b'{"decision":"HOLD"}') is IdempotencyResult.NEW
+    assert classify_idempotency({}, "sha256:" + "3" * 64, b'{"decision":"HOLD"}') is IdempotencyResult.NEW
 
 
 def test_sequence_gap_and_reordering_are_rejected() -> None:
