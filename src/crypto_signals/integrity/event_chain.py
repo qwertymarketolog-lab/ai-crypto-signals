@@ -51,9 +51,13 @@ def compute_event_hash(event: Mapping[str, Any], canonicalize: Canonicalizer) ->
 
 
 def verify_event_chain(
-    events: Iterable[Mapping[str, Any]], canonicalize: Canonicalizer
+    events: Iterable[Mapping[str, Any]],
+    canonicalize: Canonicalizer,
+    *,
+    expected_sequence: int | None = None,
+    expected_tail_hash: str | None = None,
 ) -> int:
-    """Verify a complete chain from genesis; return the verified event count."""
+    """Verify a chain prefix from genesis and optionally bind it to a checkpoint."""
     previous_hash = GENESIS_HASH
     seen_event_ids: set[str] = set()
     seen_idempotency_keys: set[str] = set()
@@ -85,6 +89,17 @@ def verify_event_chain(
         previous_hash = computed
         expected_sequence += 1
         count += 1
+
+    if expected_sequence is not None:
+        if type(expected_sequence) is not int or expected_sequence < 0:
+            raise ValueError("expected_sequence must be a non-negative integer")
+        if count != expected_sequence:
+            raise EventChainVerificationError(count, "checkpoint sequence does not match event count")
+    if expected_tail_hash is not None:
+        if not _HASH_RE.fullmatch(expected_tail_hash):
+            raise ValueError("expected_tail_hash must be 64 lowercase hexadecimal characters")
+        if previous_hash != expected_tail_hash:
+            raise EventChainVerificationError(count, "checkpoint tail hash does not match chain")
 
     return count
 
