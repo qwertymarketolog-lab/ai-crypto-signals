@@ -89,11 +89,17 @@ def verify_event_chain(
     previous_hash = GENESIS_HASH
     seen_event_ids: set[str] = set()
     seen_idempotency_keys: set[str] = set()
-    expected_sequence = 1
+    next_sequence = 1
     count = 0
 
     for index, event in enumerate(events):
-        for field in ("event_id", "idempotency_key", "event_hash", "prev_event_hash", "canonicalization"):
+        for field in (
+            "event_id",
+            "idempotency_key",
+            "event_hash",
+            "prev_event_hash",
+            "canonicalization",
+        ):
             if not isinstance(event.get(field), str) or not event[field]:
                 raise EventChainVerificationError(index, f"missing or invalid {field}")
         if not _IDEMPOTENCY_RE.fullmatch(event["idempotency_key"]):
@@ -104,7 +110,7 @@ def verify_event_chain(
             raise EventChainVerificationError(index, "duplicate event_id (replay)")
         if event["idempotency_key"] in seen_idempotency_keys:
             raise EventChainVerificationError(index, "duplicate idempotency_key (replay)")
-        if type(event.get("sequence")) is not int or event["sequence"] != expected_sequence:
+        if type(event.get("sequence")) is not int or event["sequence"] != next_sequence:
             raise EventChainVerificationError(index, "sequence is not contiguous")
         if event["prev_event_hash"] != previous_hash:
             raise EventChainVerificationError(index, "prev_event_hash does not match chain tail")
@@ -119,7 +125,7 @@ def verify_event_chain(
         seen_event_ids.add(event["event_id"])
         seen_idempotency_keys.add(event["idempotency_key"])
         previous_hash = computed
-        expected_sequence += 1
+        next_sequence += 1
         count += 1
 
     if expected_sequence is not None:
