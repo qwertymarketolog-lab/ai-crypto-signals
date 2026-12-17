@@ -114,3 +114,26 @@ def test_sequence_gap_and_reordering_are_rejected() -> None:
     broken[1]["sequence"] = 4
     with pytest.raises(EventChainVerificationError, match="sequence"):
         verify_event_chain(broken, jcs_ascii_test_canonicalizer)
+
+
+
+def test_checkpoint_detects_truncated_chain() -> None:
+    events = make_chain()
+    with pytest.raises(EventChainVerificationError, match="checkpoint sequence"):
+        verify_event_chain(
+            events[:1],
+            jcs_ascii_test_canonicalizer,
+            expected_sequence=2,
+            expected_tail_hash=events[1]["event_hash"],
+        )
+
+
+def test_checkpoint_binds_verified_tail_hash() -> None:
+    events = make_chain()
+    with pytest.raises(EventChainVerificationError, match="checkpoint tail hash"):
+        verify_event_chain(
+            events,
+            jcs_ascii_test_canonicalizer,
+            expected_sequence=2,
+            expected_tail_hash="f" * 64,
+        )
