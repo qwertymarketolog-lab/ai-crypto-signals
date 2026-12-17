@@ -1,5 +1,7 @@
 import json
 import re
+
+import pytest
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -13,6 +15,46 @@ def load_signal_dna_schema() -> dict:
     match = re.search(r"```json\s*(\{.*?\})\s*```", markdown, re.DOTALL)
     assert match is not None, "Signal DNA JSON Schema code block is missing"
     return json.loads(match.group(1))
+
+
+def valid_signal_dna(record_visibility: str) -> dict:
+    decimal = "1.0000000000"
+    return {
+        "dna_version": "1.0",
+        "signal_id": "00000000-0000-4000-8000-000000000001",
+        "strategy_id": "btc-sma-volume-atr",
+        "strategy_version": "0.1.0",
+        "config_hash": "sha256:" + "a" * 64,
+        "data_fingerprint": "sha256:" + "b" * 64,
+        "integrity_report_id": "00000000-0000-4000-8000-000000000002",
+        "gate_report_id": "00000000-0000-4000-8000-000000000003",
+        "idempotency_key": "sha256:" + "c" * 64,
+        "commit_sha": "d" * 40,
+        "created_at": "2026-12-17T00:00:00Z",
+        "candle_close_time": "2026-12-16T20:00:00Z",
+        "symbol": "BTCUSDT",
+        "timeframe": "4h",
+        "record_visibility": record_visibility,
+        "side": "LONG",
+        "regime": "BULL",
+        "signal_type": "BREAKOUT",
+        "evidence": {
+            "close": decimal, "ma7": decimal, "ma14": decimal, "ma28": decimal,
+            "ma28_slope_pct": decimal, "atr": decimal, "vol": decimal,
+            "vol_ma10": decimal, "pivot_highs": [], "pivot_lows": [],
+            "is_lower_high": False, "data_ready": True,
+        },
+        "risk_proposal": {
+            "entry_price": decimal, "stop_loss": decimal,
+            "take_profit": None, "risk_pct": decimal,
+        },
+        "risk_decision": {
+            "decision": "HOLD", "reasons": ["test"], "decided_at": "2026-12-17T00:00:00Z",
+            "policy_version": "1",
+        },
+        "planned_execution": {"mode": "BACKTEST", "planned_price": decimal},
+        "immutability": {"record_hash": "e" * 64},
+    }
 
 
 def test_embedded_signal_dna_schema_is_valid_and_fail_closed() -> None:
@@ -57,6 +99,31 @@ def test_internal_signature_metadata_remains_optional() -> None:
 
 def test_canonical_json_is_unambiguously_rfc8785_jcs() -> None:
     spec = SPEC_PATH.read_text(encoding="utf-8")
-    assert "canonical_json is an exact alias" in spec
+    assert "is an exact alias for the UTF-8 byte sequence" in spec
     assert "RFC8785-JCS-v1" in spec
     assert "json.dumps(sort_keys=True)" in spec
+
+
+def test_schema_accepts_internal_record_without_signature() -> None:
+    schema = load_signal_dna_schema()
+    Draft202012Validator(schema).validate(valid_signal_dna("INTERNAL"))
+
+
+def test_schema_rejects_public_record_without_signature_and_anchor() -> None:
+    schema = load_signal_dna_schema()
+    record = valid_signal_dna("PUBLIC")
+    with pytest.raises(Exception):
+        Draft202012Validator(schema).validate(record)
+
+
+def test_schema_accepts_public_record_with_signature_and_anchor() -> None:
+    schema = load_signal_dna_schema()
+    record = valid_signal_dna("PUBLIC")
+    record["anchor_ref"] = "checkpoint://public/000001"
+    record["immutability"].update({
+        "signature": "c2lnbmF0dXJl",
+        "signature_algorithm": "Ed25519",
+        "key_id": "acs-public",
+        "key_version": "1",
+    })
+    Draft202012Validator(schema).validate(record)
