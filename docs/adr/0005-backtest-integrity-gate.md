@@ -1,137 +1,99 @@
 # ADR 0005: Backtest Integrity Gate
 
-- Status: Accepted
+- Status: Proposed revision — pending independent review
 - Date: 2026-12-17
-- Scope: admission of a versioned strategy/configuration into paper trading
+- Scope: admission of an exact, versioned strategy/data artifact into paper research
 
 ## Context
 
-A backtest performance metric is not sufficient evidence that a strategy result is credible. Look-ahead leakage, recursive indicator instability, unrealistic intrabar fills, weak out-of-sample validation, or optimistic costs can invalidate an otherwise attractive result. A weighted score must never conceal a critical defect or a missing critical test.
+The previous weighted admission rule made trade-count adequacy non-critical. A high score could therefore compensate for inadequate evidence. This contradicts the Gate's fail-closed purpose.
 
-## Decision
+## Decision: two independent layers
 
-Every backtest integrity report evaluates the complete, fixed check set below and applies a fail-closed admission gate. The report is tied to an immutable strategy version, config hash, commit SHA, environment, and dependency fingerprint.
+The boolean Hard Gate is the only admission authority. Quality Score is diagnostic and comparative only.
 
 ### Status vocabulary
 
-Each check has exactly one status:
-- `PASS` — the check ran and met its documented acceptance criteria.
-- `FAIL` — the check ran and violated its acceptance criteria.
-- `WARN` — the check ran; a documented non-critical concern remains.
-- `NOT_RUN` — the check was not executed or has no result.
-- `ERROR` — the check could not produce a trustworthy result due to an execution or validation error.
+Every check has exactly one status:
+- PASS: executed and all documented criteria passed.
+- FAIL: executed and one or more criteria failed.
+- WARN: executed with a documented concern. WARN on a critical check blocks admission.
+- NOT_RUN: not executed.
+- ERROR: execution/validation failed; no trustworthy result.
+- INSUFFICIENT_EVIDENCE: evidence cannot support a reliable conclusion.
 
-A missing status is invalid and must be treated as `ERROR`. The report always includes every check, including checks not run.
+Missing results, unknown statuses, unsupported check versions, missing evidence, duplicate check IDs, or missing critical checks block admission.
 
 ### Critical checks
 
-The following are critical:
-1. `look_ahead`
-2. `recursive_stability`
-3. `intrabar_execution`
-4. `oos_validation`
-5. `fee_stress`
-6. `slippage_stress`
+All eight checks are critical:
+1. data_integrity
+2. look_ahead
+3. recursive_stability
+4. intrabar_execution
+5. oos_validation
+6. fee_stress
+7. slippage_stress
+8. trade_count_adequacy
 
-For a critical check, only `PASS` is admissible. `FAIL`, `ERROR`, or `NOT_RUN` blocks admission. A critical `WARN` is also treated as non-passing and blocks admission until its acceptance criteria are resolved; a warning cannot silently weaken a critical gate.
+Only PASS satisfies a critical check. FAIL, WARN, NOT_RUN, ERROR, and INSUFFICIENT_EVIDENCE block admission.
 
-### Non-critical checks
+### Layer 1 — boolean Hard Gate
 
-- `parameter_sensitivity`
-- `trade_count_adequacy`
-
-These checks affect the score but do not independently block admission. `WARN` and `FAIL` are scored as specified below. `NOT_RUN` and `ERROR` contribute zero points; the report must still expose their status and explanation.
-
-### Score weights and points
-
-Weights are fixed and sum to 1.00:
-
-| Check | Weight | PASS points | WARN points | FAIL points |
-|---|---:|---:|---:|---:|
-| look_ahead | 0.20 | 1.0 | n/a | 0.0 |
-| recursive_stability | 0.15 | 1.0 | n/a | 0.0 |
-| intrabar_execution | 0.15 | 1.0 | n/a | 0.0 |
-| oos_validation | 0.15 | 1.0 | n/a | 0.0 |
-| fee_stress | 0.10 | 1.0 | n/a | 0.0 |
-| slippage_stress | 0.10 | 1.0 | n/a | 0.0 |
-| parameter_sensitivity | 0.10 | 1.0 | 0.5 | 0.0 |
-| trade_count_adequacy | 0.05 | 1.0 | 0.5 | 0.0 |
-
-Calculate the score as the unnormalized weighted sum:
-
-`score = Σ(weight_i × points(status_i))`
-
-For `NOT_RUN` or `ERROR`, `points(status)=0.0`. Do not renormalize the remaining weights: a non-critical check that was not run contributes zero, as required by this policy. Score is in [0, 1].
-
-Critical `WARN` has no points mapping and is an admission-blocking non-pass. Reports may still calculate a diagnostic score by assigning zero points to it; admission remains BLOCK.
-
-### Admission rule
+The complete critical set must be present exactly once, supported, and backed by required evidence. Dataset fingerprint and integrity report ID must match the referenced Data Integrity report.
 
 ```text
-critical_fail = any(critical.status in {FAIL, ERROR})
-critical_not_run = any(critical.status == NOT_RUN)
-critical_non_pass = any(critical.status != PASS)
-
 admission = ALLOW_PAPER
-  only if critical_non_pass == false and score >= 0.80
+  iff every required critical check is present exactly once
+  and every critical check status == PASS
+  and required evidence is present and valid
+  and dataset_fingerprint is present
+  and integrity_report_id is present and matches
 otherwise BLOCK
 ```
 
-The explicit `critical_non_pass` condition makes critical WARN fail closed as described above. `critical_fail` and `critical_not_run` remain separately reported booleans for diagnostics. A score at or above 0.80 never overrides a critical non-pass.
+No score, manual override, or non-critical result can change BLOCK into ALLOW_PAPER. There is no ALLOW_LIVE. ALLOW_PAPER applies only to the exact research artifact and does not authorize exchange order placement.
 
-### Required report envelope
+### Trade Count Adequacy
 
-The report includes at minimum:
-- `strategy`, `strategy_version`, `config_hash`, `commit_sha`;
-- `environment`: Python version, OS/platform, dependency lock/fingerprint hash;
-- report creation time and backtest/data references;
-- every named check with status, evidence reference, and concise explanation;
-- `critical_fail`, `critical_not_run`, `score`, `admission`;
-- gate policy version and weights/threshold used.
+Gate configuration carries versioned parameters: min_trades_oos, min_oos_duration, and min_regime_coverage. Values must be calibrated from historical evidence and stored in Gate configuration, not invented or hardcoded in application code.
 
-Example shape (illustrative values only):
+Regime coverage assesses BULL, BEAR, and NEUTRAL using a classifier that does not use future information. Proposed minimum coverage is at least two of three regimes; if coverage cannot be established reliably, return INSUFFICIENT_EVIDENCE.
 
-```json
-{
-  "strategy": "btcusdt_4h_sma_volume_atr",
-  "strategy_version": "0.1.0",
-  "config_hash": "sha256:<64-hex>",
-  "commit_sha": "<git-commit-sha>",
-  "environment": {
-    "python": "3.12.x",
-    "os": "<platform>",
-    "deps_hash": "sha256:<64-hex>"
-  },
-  "checks": {
-    "look_ahead": {"status": "PASS", "evidence_ref": "report://look-ahead"},
-    "recursive_stability": {"status": "PASS", "evidence_ref": "report://recursive"},
-    "intrabar_execution": {"status": "PASS", "evidence_ref": "report://intrabar"},
-    "oos_validation": {"status": "PASS", "evidence_ref": "report://oos"},
-    "fee_stress": {"status": "PASS", "evidence_ref": "report://fees"},
-    "slippage_stress": {"status": "PASS", "evidence_ref": "report://slippage"},
-    "parameter_sensitivity": {"status": "WARN", "evidence_ref": "report://sensitivity"},
-    "trade_count_adequacy": {"status": "PASS", "evidence_ref": "report://trade-count"}
-  },
-  "critical_fail": false,
-  "critical_not_run": false,
-  "score": 0.95,
-  "admission": "ALLOW_PAPER"
-}
-```
+If OOS trade count is below configured min_trades_oos, return INSUFFICIENT_EVIDENCE and BLOCK. OOS duration and regime coverage are evaluated separately. A 12-month duration is only a calibration candidate, not an approved fixed threshold.
 
-The example score is illustrative and is not a statement about the current strategy.
+### Layer 2 — Quality Score
+
+Quality Score is diagnostic for reporting/comparing versions. It may include non-critical checks such as parameter_sensitivity and other documented robustness diagnostics.
+
+The historical 0.80 threshold is not an admission threshold in MVP. Critical-check weights are not used for admission. Score never overrides Hard Gate. Any formula, weights, or normalization must be versioned and disclosed. If a comparable score cannot be computed, report it as unavailable.
+
+### Check result envelope
+
+Each result includes check_id, status, severity, evidence or explicit evidence reference, explanation, parameters, and check_version.
+
+The Gate report includes gate_policy_version, dataset_fingerprint, integrity_report_id, strategy ID/version, config hash, commit SHA, backtest ID and execution-model version when applicable, all critical and non-critical results, optional Quality Score, final admission, and machine-readable block reasons.
+
+### Illustrative outcomes
+
+| Critical results | Quality Score | Admission |
+|---|---:|---|
+| All eight PASS | 0.45 | ALLOW_PAPER |
+| Trade count INSUFFICIENT_EVIDENCE | 1.00 | BLOCK |
+| data_integrity FAIL | 1.00 | BLOCK |
+| oos_validation NOT_RUN | 0.99 | BLOCK |
+| All critical PASS; parameter_sensitivity FAIL | 0.70 | ALLOW_PAPER; report quality concern |
+
+These examples do not assert that any current strategy has passed.
 
 ## Consequences
 
-- A strategy cannot enter paper trading with any critical check missing, failed, errored, or warned.
-- A high aggregate score cannot hide a critical defect.
-- Non-critical warnings and missing checks reduce the score and remain visible.
-- Every report is reproducible against its strategy/config/commit/environment identity.
-- Admission applies only to the exact artifact tested; changing code, config, data assumptions, or gate policy requires a new report.
+Critical data/evidence failures cannot be compensated by aggregate metrics. Trade-count adequacy is mandatory. Admission is tied to exact data, strategy, config, code, and policy identity. The Gate remains a specification until implemented and independently tested.
+
+## Implementation boundary
+
+This ADR does not authorize Backtester implementation in this revision. Backtester work remains blocked until Hard Gate, Data Integrity, and dataset identity contracts are reviewed and explicitly accepted by the project owner.
 
 ## Out of scope
 
-- Declaring a strategy profitable or suitable for a particular person.
-- Guaranteeing future performance from historical tests.
-- Automatically enabling live trading or exchange order placement.
-- Replacing statistical review with a single score.
+Profitability guarantees, personalized suitability, live trading, exchange order placement, or replacing statistical review with a scalar score.
