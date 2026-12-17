@@ -1,11 +1,12 @@
 {
+  "schema_version": "1.0",
   "strategy_id": "btcusdt_sma_volume_atr_4h",
-  "version": "0.1.0",
+  "strategy_version": "0.1.0",
   "symbol": "BTC/USDT",
   "market_type": "spot",
   "timeframe": "4h",
   "enabled": false,
-  "allow_shorts": false,
+  "allow_short": false,
   "use_only_closed_candles": true,
   "indicators": {
     "ma_fast": 7,
@@ -23,7 +24,9 @@
     "capitulation_drawdown_pct": 25.0,
     "capitulation_volume_multiple": 2.5,
     "capitulation_lower_wick_range_pct": 50.0,
-    "ma28_slope_lookback": 3
+    "ma28_slope_lookback": 3,
+    "ma28_slope_thresh_pct": 0.15,
+    "capitulation_drawdown_lookback": 30
   },
   "signals": {
     "breakout_volume_multiple": 1.8,
@@ -41,7 +44,12 @@
     "futures_max_leverage": 2.0,
     "max_drawdown_stop_pct": 10.0,
     "stop_cooldown_candles": 2,
-    "round_trip_cost_assumption_pct": 0.1
+    "round_trip_cost_assumption_pct": 0.1,
+    "structural_stop_atr_cap": 2.0,
+    "max_stop_pct": 3.0,
+    "min_stop_atr": 0.25,
+    "max_position_notional": null,
+    "dca_weights": [0.3, 0.3, 0.4]
   },
   "filters": {
     "min_atr_close_pct_for_breakout": 0.8,
@@ -51,5 +59,15 @@
     "paper_trading_only": true,
     "live_trading_enabled": false,
     "exchange_order_placement_enabled": false
+  },
+  "structure": {
+    "pivot_left": 2,
+    "pivot_right": 2,
+    "lower_high_lookback": 30,
+    "bos_lookback": 10
+  },
+  "backtest": {
+    "intrabar_priority": "SL_FIRST",
+    "slippage_bps": 5
   }
 }
