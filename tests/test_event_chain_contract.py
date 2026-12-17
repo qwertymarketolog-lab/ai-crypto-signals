@@ -108,11 +108,14 @@ def test_idempotency_key_reuse_with_changed_payload_is_conflict() -> None:
     key = "sha256:" + "1" * 64
     existing = {key: b'{"amount":"1.0000000000"}'}
     with pytest.raises(IdempotencyConflict):
-        existing, key, b'{"amount":"1.0000000000"}'
+        classify_idempotency(existing, key, b'{"amount":"2.0000000000"}')
 
 
 def test_new_idempotency_key_is_new() -> None:
-    assert classify_idempotency({}, "sha256:" + "3" * 64, b'{"decision":"HOLD"}') is IdempotencyResult.NEW
+    result = classify_idempotency(
+        {}, "sha256:" + "3" * 64, b'{"decision":"HOLD"}'
+    )
+    assert result is IdempotencyResult.NEW
 
 
 def test_sequence_gap_and_reordering_are_rejected() -> None:
@@ -123,7 +126,6 @@ def test_sequence_gap_and_reordering_are_rejected() -> None:
     broken[1]["sequence"] = 4
     with pytest.raises(EventChainVerificationError, match="sequence"):
         verify_event_chain(broken, jcs_ascii_test_canonicalizer)
-
 
 
 def test_checkpoint_detects_truncated_chain() -> None:
