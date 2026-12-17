@@ -3,7 +3,7 @@
 - Status: Specification
 - Schema version: `1.0`
 - Scope: research and paper-trading records; no live execution
-- Canonical encoding: UTF-8 JSON, rules below
+- Canonical encoding: RFC 8785 JSON Canonicalization Scheme (JCS); financial decimals are normalized strings as specified below
 
 ## 1. Domain model
 
@@ -23,6 +23,10 @@ Top-level fields:
 - `signal_id`: UUID.
 - `strategy_id`, `strategy_version`.
 - `config_hash`: `sha256:` plus 64 lowercase hex characters.
+- `data_fingerprint`: mandatory `sha256:` dataset fingerprint.
+- `integrity_report_id`: mandatory UUID for the Data Integrity report matching the fingerprint.
+- `gate_report_id`: mandatory UUID for BACKTEST and PAPER records.
+- `idempotency_key`: mandatory SHA-256 key derived from canonical decision identity.
 - `commit_sha`: full Git commit SHA.
 - `created_at`: UTC RFC 3339 timestamp.
 - `candle_close_time`: UTC RFC 3339 timestamp of the completed source candle.
@@ -32,6 +36,7 @@ Top-level fields:
 - `risk_decision`: immutable APPROVE/REJECT/HOLD verdict and reason codes.
 - `planned_execution`: mode and planned price only; no actual fill fields.
 - `supersedes_id`: optional prior signal UUID when this record corrects/replaces an earlier signal.
+- `anchor_ref`: optional in MVP; required before a record is represented as a publicly verified track record.
 - `immutability.record_hash`: hash of the canonical DNA record excluding this hash field.
 
 No `outcome`, `exit_price`, `pnl`, `fees`, `slippage`, `actual_price`, or mutable lifecycle status belongs in Signal DNA v1.
@@ -49,7 +54,8 @@ The following is the normative JSON Schema for the immutable DNA envelope. Decim
   "additionalProperties": false,
   "required": [
     "dna_version", "signal_id", "strategy_id", "strategy_version",
-    "config_hash", "commit_sha", "created_at", "candle_close_time",
+    "config_hash", "data_fingerprint", "integrity_report_id", "gate_report_id",
+    "idempotency_key", "commit_sha", "created_at", "candle_close_time",
     "symbol", "timeframe", "side", "regime", "signal_type",
     "evidence", "risk_proposal", "risk_decision",
     "planned_execution", "immutability"
@@ -69,6 +75,11 @@ The following is the normative JSON Schema for the immutable DNA envelope. Decim
     "regime": {"enum": ["BULL", "BEAR", "CAPITULATION", "NEUTRAL"]},
     "signal_type": {"type": "string", "minLength": 1},
     "supersedes_id": {"type": "string", "format": "uuid"},
+    "anchor_ref": {"type": "string", "minLength": 1},
+    "data_fingerprint": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "integrity_report_id": {"type": "string", "format": "uuid"},
+    "gate_report_id": {"type": "string", "format": "uuid"},
+    "idempotency_key": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
     "evidence": {
       "type": "object",
       "additionalProperties": false,
@@ -129,7 +140,11 @@ The following is the normative JSON Schema for the immutable DNA envelope. Decim
       "additionalProperties": false,
       "required": ["record_hash"],
       "properties": {
-        "record_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        "record_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "signature": {"type": "string", "contentEncoding": "base64"},
+        "signature_algorithm": {"const": "Ed25519"},
+        "key_id": {"type": "string", "minLength": 1},
+        "key_version": {"type": "string", "minLength": 1}
       }
     }
   },
@@ -164,8 +179,12 @@ Each JSONL line is one event with these fields:
 - `event_type`: one of the event types below.
 - `payload`: event-specific immutable facts.
 - `created_at`: UTC RFC 3339 timestamp.
-- `prev_event_hash`: 64 lowercase hex characters.
+- `idempotency_key`: mandatory SHA-256 key for canonical event identity.
+- `sequence`: monotonically increasing global append sequence.
+- `prev_event_hash`: mandatory 64 lowercase hex characters.
 - `event_hash`: 64 lowercase hex characters.
+- `canonicalization`: versioned identifier, initially RFC8785.
+- `signature`: Ed25519 signature metadata under internal/public signing policy.
 
 Initial event types:
 - `SIGNAL_CREATED`
@@ -203,19 +222,23 @@ Signal DNA has its own record hash, independent of the global event chain:
 
 Here `dna_without_hash` is the complete DNA object with only `immutability.record_hash` removed. Signal DNA does not contain `prev_record_hash`; do not combine the DNA record hash with the Event Log chain.
 
-## 4. Canonical JSON and decimal representation
+## 4. Canonical JSON, decimal representation, hashes, and signatures
 
-For deterministic hashing:
-1. Serialize JSON as UTF-8.
-2. Sort object keys lexicographically at every nesting level.
-3. Use no insignificant whitespace or trailing newline in the hashed byte sequence.
-4. Preserve array order.
-5. Do not emit NaN, Infinity, or -Infinity.
-6. All market prices, indicator values, quantities, percentages, fees, and other decimal measurements in DNA/event payloads are decimal strings with exactly 10 digits after the decimal point. Normalize negative zero to positive zero. Do not serialize binary floating-point values directly.
-7. Integers remain JSON integers; booleans and null retain their JSON types.
-8. Timestamps are UTC RFC 3339 strings with a `Z` suffix and fixed precision to seconds or microseconds; one precision policy must be selected by the writer and used consistently for the same field across the log.
+RFC 8785 JCS is the canonical JSON standard. Informal key sorting is not a substitute for JCS. Financial decimal measurements remain decimal strings, not binary floating-point JSON numbers. The existing ten-decimal schema representation remains; normalization, negative zero, scale, rounding, and timestamp precision policies must be explicit and versioned. Reject NaN/Infinity. Hash exact UTF-8 JCS bytes.
 
-Canonicalization is versioned with the DNA/event schema. A future change requires a new schema version and must not reinterpret existing hashes.
+`record_hash = SHA256(JCS(dna_without_immutability_record_hash))`
+
+`event_hash = SHA256(JCS(event_without_event_hash_and_prev_event_hash) || UTF8(prev_event_hash))`
+
+The idempotency key is computed from a versioned canonical decision identity containing at least proposal/signal identity, strategy ID/version, config hash, data fingerprint, source candle close time, side, and decision inputs. Fix the exact field set and domain-separation prefix in the writer contract. Identical canonical inputs yield the same key; conflicting payload reuse is rejected.
+
+### Signature semantics
+
+A record hash detects changes relative to an expected digest; it does not establish authorship. Ed25519 verifies that the holder of a private key signed the defined canonical digest. It does not prove market-data truth, event-log completeness, or trusted time.
+
+Internal MVP signatures require explicit dependency and key-management approval. Public verification requires an Ed25519 signature, key ID/version, published verification key, and trusted checkpoint reference. anchor_ref is optional in MVP and required for public verified-track-record claims.
+
+Do not add RFC 8785 or Ed25519 dependencies without explicit approval after package/version, Python compatibility, maintenance, and license review.
 
 ## 5. Append-only and correction rules
 
@@ -250,3 +273,8 @@ The utility is specified here but is not implemented by this documentation chang
 - Outcome projection is deterministic and does not mutate source DNA/events.
 - Corrections create new IDs and retain the superseded record.
 - Concurrent append behavior cannot fork the chain or produce partial accepted records.
+
+
+## 8. Versioning and dependency boundary
+
+This is a contract, not proof that hashing, signatures, checkpoints, or verification are implemented. Any canonicalization or field-set change requires an explicit schema migration and test vectors. Keep project dependencies unchanged until the selected RFC 8785 and Ed25519 implementations are approved.
