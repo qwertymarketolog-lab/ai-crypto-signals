@@ -1,0 +1,116 @@
+import json
+from copy import deepcopy
+
+import pytest
+
+from crypto_signals.integrity.event_chain import (
+    GENESIS_HASH,
+    EventChainVerificationError,
+    IdempotencyConflict,
+    IdempotencyResult,
+    classify_idempotency,
+    compute_event_hash,
+    verify_event_chain,
+)
+
+
+def jcs_ascii_test_canonicalizer(value: dict) -> bytes:
+    """Test-only canonicalizer for ASCII-key/integer-only test vectors."""
+    def validate(item):
+        if isinstance(item, dict):
+            assert all(isinstance(key, str) and key.isascii() for key in item)
+            for nested in item.values():
+                validate(nested)
+        elif isinstance(item, list):
+            for nested in item:
+                validate(nested)
+        elif isinstance(item, float):
+            raise AssertionError("test vectors intentionally prohibit floating-point numbers")
+
+    validate(value)
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+def make_chain() -> list[dict]:
+    events = [
+        {
+            "event_id": "event-1",
+            "signal_id": "signal-a",
+            "event_type": "SIGNAL_CREATED",
+            "idempotency_key": "idem-1",
+            "sequence": 1,
+            "payload": {"record_hash": "a" * 64},
+            "prev_event_hash": GENESIS_HASH,
+        },
+        {
+            "event_id": "event-2",
+            "signal_id": "signal-b",
+            "event_type": "RISK_DECIDED",
+            "idempotency_key": "idem-2",
+            "sequence": 2,
+            "payload": {"decision": "HOLD"},
+            "prev_event_hash": "",
+        },
+    ]
+    events[0]["event_hash"] = compute_event_hash(events[0], jcs_ascii_test_canonicalizer)
+    events[1]["prev_event_hash"] = events[0]["event_hash"]
+    events[1]["event_hash"] = compute_event_hash(events[1], jcs_ascii_test_canonicalizer)
+    return events
+
+
+def test_valid_global_chain_crosses_signal_ids_and_event_types() -> None:
+    assert verify_event_chain(make_chain(), jcs_ascii_test_canonicalizer) == 2
+
+
+def test_payload_tampering_is_detected_without_rehashing() -> None:
+    events = make_chain()
+    events[0]["payload"]["record_hash"] = "b" * 64
+    with pytest.raises(EventChainVerificationError, match="event_hash mismatch"):
+        verify_event_chain(events, jcs_ascii_test_canonicalizer)
+
+
+def test_previous_hash_chain_break_is_detected() -> None:
+    events = make_chain()
+    events[1]["prev_event_hash"] = "f" * 64
+    with pytest.raises(EventChainVerificationError, match="prev_event_hash"):
+        verify_event_chain(events, jcs_ascii_test_canonicalizer)
+
+
+@pytest.mark.parametrize("mutation", ["duplicate_event_id", "duplicate_idempotency_key"])
+def test_replayed_event_is_rejected(mutation: str) -> None:
+    events = make_chain()
+    replay = deepcopy(events[1])
+    replay["sequence"] = 3
+    replay["prev_event_hash"] = events[1]["event_hash"]
+    if mutation == "duplicate_event_id":
+        replay["event_id"] = events[1]["event_id"]
+    else:
+        replay["idempotency_key"] = events[1]["idempotency_key"]
+    replay["event_hash"] = compute_event_hash(replay, jcs_ascii_test_canonicalizer)
+    with pytest.raises(EventChainVerificationError, match="replay"):
+        verify_event_chain([*events, replay], jcs_ascii_test_canonicalizer)
+
+
+def test_identical_idempotency_retry_is_a_noop_reference() -> None:
+    existing = {"idem-1": b'{"amount":"1.0000000000"}'}
+    assert classify_idempotency(existing, "idem-1", b'{"amount":"1.0000000000"}') is IdempotencyResult.REPLAY
+
+
+def test_idempotency_key_reuse_with_changed_payload_is_conflict() -> None:
+    existing = {"idem-1": b'{"amount":"1.0000000000"}'}
+    with pytest.raises(IdempotencyConflict):
+        classify_idempotency(existing, "idem-1", b'{"amount":"2.0000000000"}')
+
+
+def test_new_idempotency_key_is_new() -> None:
+    assert classify_idempotency({}, "idem-new", b'{"decision":"HOLD"}') is IdempotencyResult.NEW
+
+
+def test_sequence_gap_and_reordering_are_rejected() -> None:
+    events = make_chain()
+    with pytest.raises(EventChainVerificationError, match="sequence"):
+        verify_event_chain([events[1], events[0]], jcs_ascii_test_canonicalizer)
+    broken = make_chain()
+    broken[1]["sequence"] = 4
+    with pytest.raises(EventChainVerificationError, match="sequence"):
+        verify_event_chain(broken, jcs_ascii_test_canonicalizer)
